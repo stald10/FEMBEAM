@@ -30,8 +30,10 @@ using BeamFEM.Models.FEM.Integrator;
 
 namespace TestsFEM
 {
-
-
+    public static class LocalPath
+    {
+        public static string GetLocalPath() => "C:\\Code\\VS\\FEMBEAM\\BeamFEM\\Topology\\topology.json";
+    }
     public class UnitTest1
     {
         private static string TwoNotMasterTriangles => """
@@ -68,7 +70,7 @@ namespace TestsFEM
         [Fact]
         public void Test1()
         {
-            var grid = SystemInput.GeneralParametr("C:\\Users\\Lossky\\Documents\\GitHub\\BeamFEM\\BeamFEM\\Topology\\topology.json");
+            var grid = SystemInput.GeneralParametr(LocalPath.GetLocalPath());
 
             var mesh = new StringReader(TwoNotMasterTriangles).ReadMesh2D(
                 coordinateSystem: IdentityTransform<Vector2D>.Instance,
@@ -219,7 +221,7 @@ namespace TestsFEM
         [Fact]
         public void Test2() 
         {
-            var System = SystemInput.GeneralParametr("C:\\Users\\Lossky\\Documents\\GitHub\\BeamFEM\\BeamFEM\\Topology\\topology.json");
+            var System = SystemInput.GeneralParametr(LocalPath.GetLocalPath());
 
             string gridS = System.grid.ToString();
             double ES = System.E;
@@ -284,7 +286,7 @@ namespace TestsFEM
         [Fact]
         public void Beam() 
         {
-            var System = SystemInput.GeneralParametr("C:\\Users\\Lossky\\Documents\\GitHub\\BeamFEM\\BeamFEM\\Topology\\topology.json");
+            var System = SystemInput.GeneralParametr(LocalPath.GetLocalPath());
 
             string gridS = System.grid.ToString();
             double ES = System.E;
