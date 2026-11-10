@@ -4,7 +4,6 @@ using System.Diagnostics;
 using BeamFEM.Models.Core.Vector;
 using BeamFEM.Util;
 using System.Text;
-using DynamicData;
 using Avalonia.Data;
 using System.Runtime.CompilerServices;
 using Telma;
