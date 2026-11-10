@@ -1,0 +1,343 @@
+﻿
+global using EllipticProblem1D = BeamFEM.Models.FEM.Problem.EllipticProblem<Telma.Vector1D>;
+global using EllipticProblem2D = BeamFEM.Models.FEM.Problem.EllipticProblem<Telma.Vector2D>;
+global using EllipticProblem3D = BeamFEM.Models.FEM.Problem.EllipticProblem<Telma.Vector3D>;
+
+global using TensorEllipticProblem2D = BeamFEM.Models.FEM.Problem.TensorEllipticProblem<Telma.Vector2D>;
+
+global using EllipticSolver2D = BeamFEM.Models.FEM.Problem.EllipticSolver<Telma.Vector2D, Telma.Vector1D, BeamFEM.Models.Core.CoordinateSystem.MatrixOperations.Ops2X2>;
+global using EllipticSolver3D = BeamFEM.Models.FEM.Problem.EllipticSolver<Telma.Vector3D, Telma.Vector2D, BeamFEM.Models.Core.CoordinateSystem.MatrixOperations.Ops3X3>;
+
+global using TensorEllipticSolver = BeamFEM.Models.FEM.Problem.TensorElipticSolver<Telma.Vector2D, Telma.Vector1D, BeamFEM.Models.Core.CoordinateSystem.MatrixOperations.Ops2X2>;
+
+global using BoundaryCondition1D = BeamFEM.Models.FEM.Problem.BoundaryCondition<Telma.Vector1D>;
+global using BoundaryCondition2D = BeamFEM.Models.FEM.Problem.BoundaryCondition<Telma.Vector2D>;
+global using BoundaryCondition3D = BeamFEM.Models.FEM.Problem.BoundaryCondition<Telma.Vector3D>;
+
+global using NumericItegrator2D = BeamFEM.Models.FEM.Integrator.NumericIntegrator<Telma.Vector2D, Telma.Vector1D, BeamFEM.Models.Core.CoordinateSystem.MatrixOperations.Ops2X2>;
+global using NumericIntegratorTensor2D = BeamFEM.Models.FEM.Integrator.NumericIntegratorTensor<Telma.Vector2D, Telma.Vector1D, BeamFEM.Models.Core.CoordinateSystem.MatrixOperations.Ops2X2>;
+
+using BeamFEM.Models.Core.CoordinateSystem;
+using BeamFEM.Models.FEM.Elements;
+using BeamFEM.Models.FEM.Problem;
+using BeamFEM.Models.Core.Matrix;
+using BeamFEM.Models.Core.Solver;
+using BeamFEM.Models.FEM.Mesh;
+using Telma;
+using Telma.Extensions;
+using BeamFEM.Models.FEM.Integrator;
+
+
+namespace TestsFEM
+{
+
+
+    public class UnitTest1
+    {
+        private static string TwoNotMasterTriangles => """
+        4
+        0 0 
+        2 0
+        0 1
+        2 1
+        2
+        0 1 2 0
+        1 2 3 0
+        4
+        0 1 0 
+        2 3 2 
+        0 2 0 
+        1 3 1 
+        """;
+        private static string TwoNotMasterTriangles2 => """
+        4
+        0 0 
+        2 0
+        0 1
+        2 1
+        2
+        0 1 2 0
+        1 2 3 0
+        4
+        0 1 0 
+        2 3 2 
+        0 2 0 
+        1 3 1 
+        """;
+
+        [Fact]
+        public void Test1()
+        {
+            var grid = SystemInput.GeneralParametr("C:\\Users\\Lossky\\Documents\\GitHub\\BeamFEM\\BeamFEM\\Topology\\topology.json");
+
+            var mesh = new StringReader(TwoNotMasterTriangles).ReadMesh2D(
+                coordinateSystem: IdentityTransform<Vector2D>.Instance,
+                FiniteElements.Triangle.HierarchicalCubic,
+                FiniteElements.Segment.HierarchicalCubic
+                );
+            static double u(Vector2D p) => p.X * p.X;
+            var problem = new EllipticProblem2D(
+                Materials: [new(
+                            Lambda: _ => 1.0,
+                            Gamma: _ => 1.0,
+                            Source: p => -2 + p.X*p.X
+                    )],
+                        BoundaryConditions: [
+                        new BoundaryCondition2D.Dirichlet(Value: (p,_) => u(p)),
+                        new BoundaryCondition2D.Neumann(Flux: (p,_) => 2.0 * p.X),
+                        new BoundaryCondition2D.Robin(Beta: (p,_) => 1.0,UBeta: (p,_) => p.X*p.X),
+                        ],
+                        mesh
+            );
+            var solver = new EllipticSolver2D(
+                PardisoMatrix.Factory,
+                NumericItegrator2D.Instance,
+                new PardisoSolver()
+            );
+            var solution = solver.Solve(problem, new ISolver.Params(1e-13, 10000));
+            for (int i = 0; i < mesh.VertexCount; i++)
+            {
+                var point = mesh[i];
+                Console.WriteLine(point);
+                Assert.Equal(u(point), solution.Evaluate(point), 1e-12);
+            }
+        }
+
+
+        private static string TwoNotMasterTriangles3 => """
+        4
+        0 0 
+        25 0
+        0 1
+        25 1
+        2
+        0 1 2 0
+        1 3 2 0
+        4
+        0 2 0
+        2 3 1
+        0 1 1  
+        1 3 1 
+        """;
+
+        private static string BeamMesh100x1 => """
+        4
+        0 0 
+        100 0
+        0 1
+        100 1
+        2
+        0 1 2 0
+        1 3 2 0
+        4
+        0 2 0  
+        2 3 1  
+        0 1 1
+        1 3 1
+        """;
+
+        private static string BeamMesh => """
+            12
+            0 0
+            20 0
+            40 0
+            60 0
+            80 0
+            100 0
+            0 1
+            20 1
+            40 1
+            60 1
+            80 1
+            100 1
+            10
+            0 1 7 0  
+            0 7 6 0  
+            1 2 8 0  
+            1 8 7 0  
+            2 3 9 0  
+            2 9 8 0  
+            3 4 10 0 
+            3 10 9 0 
+            4 5 11 0 
+            4 11 10 0
+            12
+            0 6 0
+            0 1 1
+            1 2 1
+            2 3 1
+            3 4 1
+            4 5 1
+            6 7 1
+            7 8 1
+            8 9 1
+            9 10 1
+            10 11 1
+            11 5 1
+            """;
+
+        private static string ClosedBeamMesh => """
+    12
+    0 0
+    20 0
+    40 0
+    60 0
+    80 0
+    100 0
+    0 1
+    20 1
+    40 1
+    60 1
+    80 1
+    100 1
+    10
+    0 1 7 0
+    0 7 6 0
+    1 2 8 0
+    1 8 7 0
+    2 3 9 0
+    2 9 8 0
+    3 4 10 0
+    3 10 9 0
+    4 5 11 0
+    4 11 10 0
+    12
+    0 6 0   
+    0 1 0   
+    1 2 0
+    2 3 0
+    3 4 0
+    4 5 0
+    6 7 0   
+    7 8 0
+    8 9 0
+    9 10 0
+    10 11 0
+    11 5 0  
+    """;
+
+        [Fact]
+        public void Test2() 
+        {
+            var System = SystemInput.GeneralParametr("C:\\Users\\Lossky\\Documents\\GitHub\\BeamFEM\\BeamFEM\\Topology\\topology.json");
+
+            string gridS = System.grid.ToString();
+            double ES = System.E;
+            double PS = System.Poisson;
+
+
+            var mesh = new StringReader(gridS).ReadMesh2D(
+                coordinateSystem: IdentityTransform<Vector2D>.Instance,
+                FiniteElements.Triangle.HierarchicalTensorCubic,
+                FiniteElements.Segment.HierarchicalTensorCubic
+                );
+
+            double rho_g = 1e-3;
+
+            double _E = ES / (1 - PS * PS);
+
+            static Vector2D u(Vector2D p) => new Vector2D(
+                p.X*p.X*p.X,
+                p.Y*p.Y*p.Y);
+            var problem = new TensorEllipticProblem2D(
+                Materials: [new(
+                            Thinkness: _ => 1.0,
+                            E: ES,
+                            Poisson: PS,
+                            Source: p => new Vector2D(
+                                -_E*6*p.X,
+                                -_E*6*p.Y)
+                    )],
+                        BoundaryConditions: [
+                        new BoundaryCondition2D.TensorDirichlet(Value: (x,_) =>  u(x)),
+                        new BoundaryCondition2D.Neumann(Flux: (p,_) => 0),
+                        new BoundaryCondition2D.Robin(Beta: (p,_) => 0,UBeta: (p,_) => 0),
+                        ],
+                        mesh
+            );
+
+            var solver = new TensorEllipticSolver(
+                PardisoMatrix.Factory,
+                NumericIntegratorTensor2D.Instance,
+                new PardisoSolver()
+                );
+            var solution = solver.Solve(problem, new ISolver.Params(1e-13, 10000));
+
+            var diff = solution.DifferenceTensor(p => u(p));
+            Console.WriteLine($"L2: {diff:E14}");
+
+            var pp = new Vector2D(51,0.51);
+
+            Console.WriteLine($"Точка аналитическая {u(pp)} -> FEM: {solution.TensorEvalute(pp)} -> Ошибка: {u(pp) - solution.TensorEvalute(pp)}");
+            Console.WriteLine("=======================================================" +
+                              "=======================================================");
+            for (int i = 0; i < mesh.VertexCount; i++)
+            {
+                var point = mesh[i];
+                var analitic = u(point);
+                var fem = solution.TensorEvalute(point);
+                Console.WriteLine($"Точка аналитическая {analitic} -> FEM: {fem} -> Ошибка: {analitic - fem}");
+            }
+        }
+
+
+        [Fact]
+        public void Beam() 
+        {
+            var System = SystemInput.GeneralParametr("C:\\Users\\Lossky\\Documents\\GitHub\\BeamFEM\\BeamFEM\\Topology\\topology.json");
+
+            string gridS = System.grid.ToString();
+            double ES = System.E;
+            double PS = System.Poisson;
+
+
+            var mesh = new StringReader(BeamMesh).ReadMesh2D(
+                coordinateSystem: IdentityTransform<Vector2D>.Instance,
+                FiniteElements.Triangle.HierarchicalTensorCubic,
+                FiniteElements.Segment.HierarchicalTensorCubic
+                );
+
+            double rho_g = 1e-3;
+
+            double _E = ES / (1 - PS * PS);
+
+            static Vector2D u(Vector2D p) => new Vector2D(
+                0,
+                0);
+            var problem = new TensorEllipticProblem2D(
+                Materials: [new(
+                            Thinkness: _ => 1.0,
+                            E: ES,
+                            Poisson: PS,
+                            Source: p => new Vector2D(
+                                0,
+                                -rho_g)
+                    )],
+                        BoundaryConditions: [
+                        new BoundaryCondition2D.TensorDirichlet(Value: (x,_) =>  u(x)),
+                        new BoundaryCondition2D.Neumann(Flux: (p,_) => 0),
+                        new BoundaryCondition2D.Robin(Beta: (p,_) => 0,UBeta: (p,_) => 0),
+                        ],
+                        mesh
+            );
+
+            var solver = new TensorEllipticSolver(
+                PardisoMatrix.Factory,
+                NumericIntegratorTensor2D.Instance,
+                new PardisoSolver()
+                );
+            var solution = solver.Solve(problem, new ISolver.Params(1e-13, 10000));
+           
+            for (int i = 0; i < mesh.VertexCount; i++)
+            {
+                var point = mesh[i];
+                var analitic = u(point);
+                var fem = solution.TensorEvalute(point);
+                Console.WriteLine($"Точка аналитическая {analitic} -> FEM: {fem} -> Ошибка: {analitic - fem}");
+            }
+
+            Console.WriteLine($"Ошибка C#Fem - Fenics: {-1.4888133545039153 - (-1.488811744761461)}");
+        }
+
+    }
+}

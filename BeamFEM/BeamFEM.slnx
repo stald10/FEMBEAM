@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="../Telma/Telma.csproj" />
+  <Project Path="../TestsFEM/TestsFEM.csproj" />
+  <Project Path="BeamFEM.csproj" />
+</Solution>
