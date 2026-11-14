@@ -57,20 +57,8 @@
                                        TextAlignment="Center"/>
                         </Button>
                     </StackPanel>
-                    
                 </StackPanel>
-
-
             </Grid>
-
-
-
-
-
-
-            <!--<Button Content="Тестовая кнопка1"
-            HorizontalAlignment="Stretch"
-            HorizontalContentAlignment="Center"/>-->
         </StackPanel>
     </Grid>
 </Window>
