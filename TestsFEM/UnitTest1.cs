@@ -234,8 +234,6 @@ namespace TestsFEM
                 FiniteElements.Segment.HierarchicalTensorCubic
                 );
 
-            double rho_g = 1e-3;
-
             double _E = ES / (1 - PS * PS);
 
             static Vector2D u(Vector2D p) => new Vector2D(
