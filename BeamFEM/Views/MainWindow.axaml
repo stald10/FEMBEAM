@@ -9,38 +9,68 @@
         Icon="/Assets/avalonia-logo.ico"
         Title="BeamFEM">
 
-    <Design.DataContext>
-        <!-- This only sets the DataContext for the previewer in an IDE,
-             to set the actual DataContext for runtime, set the DataContext property in code (look at App.axaml.cs) -->
 
-    </Design.DataContext>
-
-    <Grid ColumnDefinitions="*, 200">
-
+    <Grid ColumnDefinitions="*, 150">
         <views:WindowOpenGL Grid.Column="0" Margin="10" />
 
+        <StackPanel Grid.Column="1" Margin="10" Spacing="5">
+            <Grid RowDefinitions="*,*">
+                <StackPanel Grid.Row="0" Margin="0" Spacing="5">
+                    <TextBlock Text="Генератор"
+                               FontSize="14"
+                               FontWeight="Bold"
+                               HorizontalAlignment="Center"
+                               Margin="0,0,0,5"/>
+                    <Grid ColumnDefinitions="25,*" Margin="0">
+                        <Grid Grid.Column="0" Margin="0,0,0,0">
+                            <StackPanel Spacing="19" Margin="0,9,0,0">
+                                <TextBlock TextAlignment="Left" Text="Lx" />
+                                <TextBlock TextAlignment="Left" Text="Ly" />
+                                <TextBlock TextAlignment="Left" Text="Nx" />
+                                <TextBlock TextAlignment="Left" Text="Ny" />
+                                <TextBlock TextAlignment="Left" Text="E" />
+                                <TextBlock TextAlignment="Left" Text="ν" />
+                            </StackPanel>
+                        </Grid>
+                        <Grid Grid.Column="1" Margin="0">
+                            <StackPanel Spacing="5">
+                                <TextBox PlaceholderText="Enter num"/>
+                                <TextBox PlaceholderText="Enter num"/>
+                                <TextBox PlaceholderText="Enter num"/>
+                                <TextBox PlaceholderText="Enter num"/>
+                                <TextBox PlaceholderText="Enter num"/>
+                                <TextBox PlaceholderText="Enter num"/>
+                            </StackPanel>
+                        </Grid>
+                    </Grid>
+                </StackPanel>
+                <StackPanel Grid.Row="1" Margin="0,30,0,10" Spacing="0" >
+                    <StackPanel VerticalAlignment="Top" Spacing ="5">
+                        <Button HorizontalAlignment="Stretch">
+                            <TextBlock Text="Сгенерировать сетку"
+                                       TextWrapping="Wrap"
+                                       TextAlignment="Center"/>
+                        </Button>
+                        <Button HorizontalAlignment="Stretch">
+                            <TextBlock Text="Решить задачу"
+                                       TextWrapping="Wrap"
+                                       TextAlignment="Center"/>
+                        </Button>
+                    </StackPanel>
+                    
+                </StackPanel>
 
 
-        <StackPanel Grid.Column="1" Margin="10" Spacing="15">
-            <TextBlock Text="Кнопки" 
-                       FontSize="16" 
-                       FontWeight="Bold" 
-                       HorizontalAlignment="Center"
-                       Margin="0,0,0,10"/>
-            
-            <Button Content="Тестовая кнопка1" 
-                    HorizontalAlignment="Stretch" 
-                    HorizontalContentAlignment="Center"/>
-            <Button Content="Тестовая кнопка2" 
-                    HorizontalAlignment="Stretch" 
-                    HorizontalContentAlignment="Center"/>
-            <Button Content="Тестовая кнопка3" 
-                    HorizontalAlignment="Stretch" 
-                    HorizontalContentAlignment="Center"/>
-            <Button Content="Тестовая кнопка4" 
-                    HorizontalAlignment="Stretch" 
-                    HorizontalContentAlignment="Center"/>
+            </Grid>
+
+
+
+
+
+
+            <!--<Button Content="Тестовая кнопка1"
+            HorizontalAlignment="Stretch"
+            HorizontalContentAlignment="Center"/>-->
         </StackPanel>
-        
     </Grid>
 </Window>
