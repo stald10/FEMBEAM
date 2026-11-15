@@ -74,7 +74,7 @@ public sealed class Grid()
 {
     public static (Vector2D[] _p, Vector3D[] _cl, List<Vector3D> _bound) GridGenerator(TopologyStructer topologyParametr) 
     {
-        //var topologyParametr = TopologyReader.ReadJSON(path);
+        //var topologyParametr = TopologyAssistant.ReadJSON(path);
 
         int Nx = topologyParametr.Nx;
         int Ny = topologyParametr.Ny;

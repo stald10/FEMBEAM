@@ -21,9 +21,15 @@ namespace BeamFEM.Topology
 
     }       
 
-    public class TopologyReader 
+    public static class TopologyAssistant
     {
-        static public TopologyStructer ReadJSON(string fileName) => JsonSerializer.Deserialize<TopologyStructer>(File.ReadAllText(fileName))!;            
+        private static readonly JsonSerializerOptions _options = new()
+        {
+            WriteIndented = true
+        };
+
+        static public TopologyStructer ReadJSON(string fileName) => JsonSerializer.Deserialize<TopologyStructer>(File.ReadAllText(fileName))!;
+        static public void WriteJSON(string fileName, TopologyStructer data) => File.WriteAllText(fileName, JsonSerializer.Serialize(data, _options));
     }
 }           
              

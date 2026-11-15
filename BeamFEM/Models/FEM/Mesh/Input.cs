@@ -18,7 +18,7 @@ public static class SystemInput
     {
         StringBuilder gridStr = new();
 
-        var topologyParametr = TopologyReader.ReadJSON(path);
+        var topologyParametr = TopologyAssistant.ReadJSON(path);
         var grid = Grid.GridGenerator(topologyParametr);
 
         Vector2D[] points = grid._p;
