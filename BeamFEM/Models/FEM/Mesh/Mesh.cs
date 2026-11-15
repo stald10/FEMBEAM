@@ -79,8 +79,8 @@ public sealed class Grid()
         int Nx = topologyParametr.Nx;
         int Ny = topologyParametr.Ny;
 
-        int Lx = topologyParametr.Lx;
-        int Ly = topologyParametr.Ly;
+        double Lx = topologyParametr.Lx;
+        double Ly = topologyParametr.Ly;
 
         double dx = Lx / (double)(Nx - 1);
         double dy = Ly / (double)(Ny - 1);

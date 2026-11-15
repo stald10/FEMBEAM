@@ -9,17 +9,15 @@ namespace BeamFEM.Topology
     public class TopologyStructer
     {
         //Ширина-Высота
-        public int Lx { get; set; }
-        public  int Ly { get; set; }
-
+        public double   Lx      { get; set; }
+        public double   Ly      { get; set; }
         //Количество узлов сетки вдоль X, вдоль Y
-        public  int Nx { get; set; }
-        public  int Ny { get; set; }
+        public int      Nx      { get; set; }
+        public int      Ny      { get; set; }
         //Параметры матрицы D
-        public double E { get; set; }
-        public double poisson { get; set; }
-
-    }       
+        public double   E       { get; set; }
+        public double   poisson { get; set; }
+    }
 
     public static class TopologyAssistant
     {
