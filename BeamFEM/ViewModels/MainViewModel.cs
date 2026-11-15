@@ -1,14 +1,15 @@
 ﻿using ReactiveUI;
+using ReactiveUI.SourceGenerators;
+using BeamFEM.Topology;
 
 namespace BeamFEM.ViewModels;
 
-public class MainViewModel : ViewModelBase
+public partial class MainViewModel : ReactiveObject
 {
-    private string _greeting = "Welcome to Avalonia!";
+    [Reactive]
+    private TopologyStructer _topologyStructer = TopologyAssistant.ReadJSON("C:\\Code\\VS\\FEMBEAM\\BeamFEM\\Topology\\topology.json");
 
-    public string Greeting
-    {
-        get => _greeting;
-        set => this.RaiseAndSetIfChanged(ref _greeting, value);
-    }
+    [ReactiveCommand]
+    public void PrintJSON() => TopologyAssistant.WriteJSON("C:\\Code\\VS\\FEMBEAM\\BeamFEM\\Topology\\test.json", _topologyStructer);
+
 }

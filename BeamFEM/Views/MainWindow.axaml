@@ -1,6 +1,7 @@
 ﻿<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:BeamFEM.ViewModels"
+        x:DataType="vm:MainViewModel"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:views="using:BeamFEM.Views"
@@ -13,6 +14,12 @@
     <Grid ColumnDefinitions="*, 150">
         <views:WindowOpenGL Grid.Column="0" Margin="10" />
 
+<<<<<<< Updated upstream
+=======
+<<<<<<< Updated upstream
+</Window>
+=======
+>>>>>>> Stashed changes
         <StackPanel Grid.Column="1" Margin="10" Spacing="5">
             <Grid RowDefinitions="*,*">
                 <StackPanel Grid.Row="0" Margin="0" Spacing="5">
@@ -34,22 +41,58 @@
                         </Grid>
                         <Grid Grid.Column="1" Margin="0">
                             <StackPanel Spacing="5">
+<<<<<<< Updated upstream
                                 <TextBox PlaceholderText="Enter num"/>
                                 <TextBox PlaceholderText="Enter num"/>
                                 <TextBox PlaceholderText="Enter num"/>
                                 <TextBox PlaceholderText="Enter num"/>
                                 <TextBox PlaceholderText="Enter num"/>
                                 <TextBox PlaceholderText="Enter num"/>
+=======
+                                <NumericUpDown ShowButtonSpinner="False"
+                                               PlaceholderText="Enter num"
+                                               Value="{Binding TopologyStructer.Lx}"
+                                               Minimum="0"/>
+                                <NumericUpDown ShowButtonSpinner="False"
+                                               PlaceholderText="Enter num"
+                                               Value="{Binding TopologyStructer.Ly}"
+                                               Minimum="0"/>
+                                <NumericUpDown ShowButtonSpinner="False"
+                                               PlaceholderText="Enter num"
+                                               Value="{Binding TopologyStructer.Nx}"
+                                               FormatString="0"
+                                               Minimum="1"/>
+                                <NumericUpDown ShowButtonSpinner="False"
+                                               PlaceholderText="Enter num"
+                                               Value="{Binding TopologyStructer.Ny}"
+                                               FormatString="0"
+                                               Minimum="1"/>
+                                <NumericUpDown ShowButtonSpinner="False"
+                                               PlaceholderText="Enter num"
+                                               Value="{Binding TopologyStructer.E}"/>
+                                <NumericUpDown ShowButtonSpinner="False"
+                                               PlaceholderText="Enter num"
+                                               Value="{Binding TopologyStructer.poisson}"/>
+>>>>>>> Stashed changes
                             </StackPanel>
                         </Grid>
                     </Grid>
                 </StackPanel>
                 <StackPanel Grid.Row="1" Margin="0,30,0,10" Spacing="0" >
                     <StackPanel VerticalAlignment="Top" Spacing ="5">
+<<<<<<< Updated upstream
                         <Button HorizontalAlignment="Stretch">
                             <TextBlock Text="Сгенерировать сетку"
                                        TextWrapping="Wrap"
                                        TextAlignment="Center"/>
+=======
+                        <Button HorizontalAlignment="Stretch"
+                                Command="{Binding PrintJSONCommand}">
+                            <TextBlock Text="Сгенерировать сетку"
+                                       TextWrapping="Wrap"
+                                       TextAlignment="Center"
+                                       />
+>>>>>>> Stashed changes
                         </Button>
                         <Button HorizontalAlignment="Stretch">
                             <TextBlock Text="Решить задачу"
@@ -61,4 +104,9 @@
             </Grid>
         </StackPanel>
     </Grid>
+<<<<<<< Updated upstream
 </Window>
+=======
+</Window>
+>>>>>>> Stashed changes
+>>>>>>> Stashed changes
