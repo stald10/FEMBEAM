@@ -13,13 +13,6 @@
 
     <Grid ColumnDefinitions="*, 150">
         <views:WindowOpenGL Grid.Column="0" Margin="10" />
-
-<<<<<<< Updated upstream
-=======
-<<<<<<< Updated upstream
-</Window>
-=======
->>>>>>> Stashed changes
         <StackPanel Grid.Column="1" Margin="10" Spacing="5">
             <Grid RowDefinitions="*,*">
                 <StackPanel Grid.Row="0" Margin="0" Spacing="5">
@@ -41,14 +34,6 @@
                         </Grid>
                         <Grid Grid.Column="1" Margin="0">
                             <StackPanel Spacing="5">
-<<<<<<< Updated upstream
-                                <TextBox PlaceholderText="Enter num"/>
-                                <TextBox PlaceholderText="Enter num"/>
-                                <TextBox PlaceholderText="Enter num"/>
-                                <TextBox PlaceholderText="Enter num"/>
-                                <TextBox PlaceholderText="Enter num"/>
-                                <TextBox PlaceholderText="Enter num"/>
-=======
                                 <NumericUpDown ShowButtonSpinner="False"
                                                PlaceholderText="Enter num"
                                                Value="{Binding TopologyStructer.Lx}"
@@ -73,26 +58,18 @@
                                 <NumericUpDown ShowButtonSpinner="False"
                                                PlaceholderText="Enter num"
                                                Value="{Binding TopologyStructer.poisson}"/>
->>>>>>> Stashed changes
                             </StackPanel>
                         </Grid>
                     </Grid>
                 </StackPanel>
                 <StackPanel Grid.Row="1" Margin="0,30,0,10" Spacing="0" >
                     <StackPanel VerticalAlignment="Top" Spacing ="5">
-<<<<<<< Updated upstream
-                        <Button HorizontalAlignment="Stretch">
-                            <TextBlock Text="Сгенерировать сетку"
-                                       TextWrapping="Wrap"
-                                       TextAlignment="Center"/>
-=======
                         <Button HorizontalAlignment="Stretch"
                                 Command="{Binding PrintJSONCommand}">
                             <TextBlock Text="Сгенерировать сетку"
                                        TextWrapping="Wrap"
                                        TextAlignment="Center"
                                        />
->>>>>>> Stashed changes
                         </Button>
                         <Button HorizontalAlignment="Stretch">
                             <TextBlock Text="Решить задачу"
@@ -104,9 +81,4 @@
             </Grid>
         </StackPanel>
     </Grid>
-<<<<<<< Updated upstream
 </Window>
-=======
-</Window>
->>>>>>> Stashed changes
->>>>>>> Stashed changes
