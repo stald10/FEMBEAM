@@ -37,6 +37,9 @@ global using ConstantJacobyMatrix2X3 = BeamFEM.Models.Core.CoordinateSystem.Cons
 >;
 
 
+global using TensorEllipticSolver = BeamFEM.Models.FEM.Problem.TensorElipticSolver<Telma.Vector2D, Telma.Vector1D, BeamFEM.Models.Core.CoordinateSystem.MatrixOperations.Ops2X2>;
+global using NumericIntegratorTensor2D = BeamFEM.Models.FEM.Integrator.NumericIntegratorTensor<Telma.Vector2D, Telma.Vector1D, BeamFEM.Models.Core.CoordinateSystem.MatrixOperations.Ops2X2>;
+
 global using IFiniteElement1D = BeamFEM.Models.FEM.Elements.IFiniteElement<Telma.Vector1D>;
 global using IFiniteElement2D = BeamFEM.Models.FEM.Elements.IFiniteElement<Telma.Vector2D>;
 global using IFiniteElement3D = BeamFEM.Models.FEM.Elements.IFiniteElement<Telma.Vector3D>;
@@ -65,7 +68,8 @@ global using IBoundaryElementFactory3D = BeamFEM.Models.FEM.Elements.IBoundaryEl
 
 global using IItegrator2D = BeamFEM.Models.FEM.Integrator.IIntegrator<Telma.Vector2D, Telma.Vector1D, BeamFEM.Models.Core.CoordinateSystem.MatrixOperations.Ops2X2>;
 global using IItegrator3D = BeamFEM.Models.FEM.Integrator.IIntegrator<Telma.Vector3D, Telma.Vector2D, BeamFEM.Models.Core.CoordinateSystem.MatrixOperations.Ops3X3>;
-
+global using TensorEllipticProblem2D = BeamFEM.Models.FEM.Problem.TensorEllipticProblem<Telma.Vector2D>;
+global using BoundaryCondition2D = BeamFEM.Models.FEM.Problem.BoundaryCondition<Telma.Vector2D>;
 global using NumericItegrator2D =  BeamFEM.Models.FEM.Integrator.NumericIntegrator<Telma.Vector2D, Telma.Vector1D, BeamFEM.Models.Core.CoordinateSystem.MatrixOperations.Ops2X2>;
 global using NumbericItegrator3D = BeamFEM.Models.FEM.Integrator.NumericIntegrator<Telma.Vector3D, Telma.Vector2D, BeamFEM.Models.Core.CoordinateSystem.MatrixOperations.Ops3X3>;
 
