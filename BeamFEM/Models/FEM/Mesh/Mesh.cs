@@ -72,7 +72,7 @@ public sealed class Mesh<TSpace, TBoundary>(ICoordinateTransform<TSpace, TSpace>
 
 public sealed class Grid()
 {
-    public static (Vector2D[] _p, Vector3D[] _cl, List<Vector3D> _bound) GridGenerator(TopologyStructer topologyParametr) 
+    public static (List<Vector2D> _p, List<Vector3D> _cl, List<Vector3D> _bound) GridGenerator(TopologyStructer topologyParametr) 
     {
         //var topologyParametr = TopologyAssistant.ReadJSON(path);
 
@@ -85,8 +85,8 @@ public sealed class Grid()
         double dx = Lx / (double)(Nx - 1);
         double dy = Ly / (double)(Ny - 1);
 
-        Vector2D[] p = new Vector2D[Nx*Ny];
-        Vector3D[] cl = new Vector3D[2 * (Nx - 1) * (Ny - 1)];
+        List<Vector2D> p = new (Nx*Ny);
+        List<Vector3D> cl = new (2 * (Nx - 1) * (Ny - 1));
         List<Vector3D> Bound = new();
 
         int index = 0;
@@ -96,12 +96,11 @@ public sealed class Grid()
             for (int j = 0; j < Nx; ++j) 
             {
                 double x = j * dx;
-                p[index] = new Vector2D(x, y);
-                index++;
+                p.Add(new Vector2D(x, y));
             }
         }
         index = 0;
-        for (int i = 0; i < Ny-1; ++i) 
+        for (int i = 0; i < Ny-1; ++i)
         {
             for (int j = 0; j < Nx-1; ++j) 
             {
@@ -110,34 +109,26 @@ public sealed class Grid()
                 double index3 = index2 + Nx;
                 double index4 = index1 + Nx;
 
-                cl[index] = new Vector3D(index1, index2, index3);
-                index++;
-                cl[index] = new Vector3D(index1, index3, index4);
-                index++;
+                cl.Add(new Vector3D(index1, index2, index3));
+                cl.Add(new Vector3D(index1, index3, index4));
             }
         }
 
-        int count = 0;
         for (int i = 1; i < Nx; ++i) 
         {
             Bound.Add(new Vector3D(i - 1, i, 0));
-            count++;
         }
         for (int i = Nx*Ny - Nx; i < Nx*Ny - 1; ++i) 
         {
             Bound.Add(new Vector3D(i, i + 1, 0));
-            count++;
         }
         for (int i = 0; i < Ny-1; ++i) 
         {
             Bound.Add(new Vector3D(i * Nx, (i + 1) * Nx, 0));
-            count++;
-            
         }
         for (int i = 0; i < Ny-1; ++i) 
         {
             Bound.Add(new Vector3D((i+1) * Nx - 1, (i + 2) * Nx - 1, 0));
-            count++;
         }
 
 
