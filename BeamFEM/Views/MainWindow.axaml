@@ -65,7 +65,7 @@
                 <StackPanel Grid.Row="1" Margin="0,30,0,10" Spacing="0" >
                     <StackPanel VerticalAlignment="Top" Spacing ="5">
                         <Button HorizontalAlignment="Stretch"
-                                Command="{Binding PrintJSONCommand}">
+                                Command="{Binding ViewInizializeProblem}">
                             <TextBlock Text="Сгенерировать сетку"
                                        TextWrapping="Wrap"
                                        TextAlignment="Center"
