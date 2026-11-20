@@ -6,6 +6,7 @@ using BeamFEM.Models.FEM.Problem;
 using BeamFEM.Topology;
 using ReactiveUI;
 using ReactiveUI.SourceGenerators;
+using SkiaSharp;
 using System;
 using System.Collections.Generic;
 using Telma;
@@ -22,14 +23,18 @@ public partial class MainViewModel : ReactiveObject
     private Vector2D _u;
     private Vector2D _source;
 
+    private static readonly string Path1 = "C:\\Code\\VS\\FEMBEAM\\BeamFEM\\Topology";
+    private static readonly string Path2 = "C:\\Users\\Lossky\\Documents\\GitHub\\FEMCOMPLEX\\FEMBEAM\\BeamFEM\\Topology";
+
+
     [Reactive]
     private double _thinkness = 1;
     [Reactive]
     private TopologyStructer _topologyStructer = 
-        TopologyAssistant.ReadJSON("C:\\Code\\VS\\FEMBEAM\\BeamFEM\\Topology\\topology.json");
+        TopologyAssistant.ReadJSON( Path2 + "\\topology.json");
 
     public void PrintJSON() => 
-        TopologyAssistant.WriteJSON("C:\\Code\\VS\\FEMBEAM\\BeamFEM\\Topology\\test.json", 
+        TopologyAssistant.WriteJSON(Path2 + "\\test.json", 
                                     _topologyStructer);
 
     public void ViewGenerateGrid()
