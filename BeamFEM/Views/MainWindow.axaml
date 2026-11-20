@@ -30,6 +30,7 @@
                                 <TextBlock TextAlignment="Left" Text="Ny" />
                                 <TextBlock TextAlignment="Left" Text="E" />
                                 <TextBlock TextAlignment="Left" Text="ν" />
+                                <TextBlock TextAlignment="Left" Text="h" />
                             </StackPanel>
                         </Grid>
                         <Grid Grid.Column="1" Margin="0">
@@ -58,6 +59,9 @@
                                 <NumericUpDown ShowButtonSpinner="False"
                                                PlaceholderText="Enter num"
                                                Value="{Binding TopologyStructer.poisson}"/>
+                                <NumericUpDown ShowButtonSpinner="False"
+                                               PlaceholderText="Enter num"
+                                               Value="{Binding Thinkness}"/>
                             </StackPanel>
                         </Grid>
                     </Grid>
