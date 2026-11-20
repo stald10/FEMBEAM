@@ -4,11 +4,13 @@ using BeamFEM.Models.FEM.Integrator;
 using BeamFEM.Models.FEM.Mesh;
 using BeamFEM.Models.FEM.Problem;
 using BeamFEM.Topology;
+using Microsoft.CodeAnalysis.CSharp.Scripting;
 using ReactiveUI;
 using ReactiveUI.SourceGenerators;
 using SkiaSharp;
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using Telma;
 
 namespace BeamFEM.ViewModels;
@@ -20,8 +22,8 @@ public partial class MainViewModel : ReactiveObject
     private List<Vector3D> _index;
     private List<Vector3D> _boundary;
     private Mesh2D _mesh = new Mesh2D();
-    private Vector2D _u;
-    private Vector2D _source;
+    private static Vector2D _u;
+    private static Vector2D _source;
 
     private static readonly string Path1 = "C:\\Code\\VS\\FEMBEAM\\BeamFEM\\Topology";
     private static readonly string Path2 = "C:\\Users\\Lossky\\Documents\\GitHub\\FEMCOMPLEX\\FEMBEAM\\BeamFEM\\Topology";
@@ -41,6 +43,24 @@ public partial class MainViewModel : ReactiveObject
     {
         (_point, _index, _boundary) = Models.FEM.Mesh.SystemInput.GenerateGrid(_topologyStructer);
     }
+
+    public static async Task ViewGenerateRightPart() 
+    {
+        string code = "(double x, double y) => {return new Vector2D(x,y); }";
+
+        var RightPart = await CSharpScript.EvaluateAsync<Func<double, double, Vector2D>>(code);
+
+        _source = RightPart(1,2);
+    }
+    public static async Task ViewGenerateDirichlet() 
+    {
+        string code = "(double x, double y) => {return new Vector2D(x,y); }";
+
+        var RightPart = await CSharpScript.EvaluateAsync<Func<double, double, Vector2D>>(code);
+
+        _u = RightPart(1,2);
+    }
+
     public void ViewGenerateMesh()
     {
         foreach (var point in _point)
