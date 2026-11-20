@@ -1,11 +1,12 @@
-﻿using BeamFEM.Models.Core.CoordinateSystem;
+﻿using Avalonia.Controls.Shapes;
+using BeamFEM.Models.Core.CoordinateSystem;
 using BeamFEM.Models.FEM.Elements;
 using BeamFEM.Topology;
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Collections.Generic;
 using System.Text;
 using Telma;
 using Telma.Extensions;
@@ -21,15 +22,15 @@ public static class SystemInput
         var topologyParametr = TopologyAssistant.ReadJSON(path);
         var grid = Grid.GridGenerator(topologyParametr);
 
-        Vector2D[] points = grid._p;
+        var points = grid._p;
 
-        int countP = points.Length;
+        int countP = points.Count;
 
-        Vector3D[] index = grid._cl;
+        var index = grid._cl;
 
-        int countI = index.Length;
+        int countI = index.Count;
 
-        List<Vector3D> boundary = grid._bound;
+        var boundary = grid._bound;
 
         int countB = boundary.Count;
 
@@ -56,6 +57,17 @@ public static class SystemInput
 
         return (gridStr, topologyParametr.E, topologyParametr.poisson);
     }
+    public static (List<Vector2D> _points, List<Vector3D> _index, List<Vector3D> _boundary) GenerateGrid(
+        TopologyStructer topologyStructer
+        )
+    {
+        var grid = Grid.GridGenerator(topologyStructer);
+        List<Vector2D> points = grid._p;
+        List<Vector3D> index = grid._cl;
+        List<Vector3D> boundary = grid._bound;
+        return (points, index, boundary);
+    }
+
 }
 
 public static class MeshInput
