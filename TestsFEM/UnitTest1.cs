@@ -32,7 +32,8 @@ namespace TestsFEM
 {
     public static class LocalPath
     {
-        public static string GetLocalPath() => "C:\\Code\\VS\\FEMBEAM\\BeamFEM\\Topology\\topology.json";
+        public static string GetLocalPathOmniSS() => "C:\\Code\\VS\\FEMBEAM\\BeamFEM\\Topology\\topology.json";
+        public static string GetLocalPathLossky() => "C:\\Users\\Lossky\\Documents\\GitHub\\FEMCOMPLEX\\FEMBEAM\\BeamFEM\\Topology";
     }
     public class UnitTest1
     {
@@ -70,7 +71,7 @@ namespace TestsFEM
         [Fact]
         public void Test1()
         {
-            var grid = SystemInput.GeneralParametr(LocalPath.GetLocalPath());
+            var grid = SystemInput.GeneralParametr(LocalPath.GetLocalPathOmniSS());
 
             var mesh = new StringReader(TwoNotMasterTriangles).ReadMesh2D(
                 coordinateSystem: IdentityTransform<Vector2D>.Instance,
@@ -221,7 +222,7 @@ namespace TestsFEM
         [Fact]
         public void Test2() 
         {
-            var System = SystemInput.GeneralParametr(LocalPath.GetLocalPath());
+            var System = SystemInput.GeneralParametr(LocalPath.GetLocalPathOmniSS());
 
             string gridS = System.grid.ToString();
             double ES = System.E;
@@ -284,7 +285,7 @@ namespace TestsFEM
         [Fact]
         public void Beam() 
         {
-            var System = SystemInput.GeneralParametr(LocalPath.GetLocalPath());
+            var System = SystemInput.GeneralParametr(LocalPath.GetLocalPathOmniSS());
 
             string gridS = System.grid.ToString();
             double ES = System.E;

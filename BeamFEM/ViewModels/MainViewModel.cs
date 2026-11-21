@@ -22,8 +22,8 @@ public partial class MainViewModel : ReactiveObject
     private List<Vector3D> _index;
     private List<Vector3D> _boundary;
     private Mesh2D _mesh = new Mesh2D();
-    private static Vector2D _u;
-    private static Vector2D _source;
+    private Vector2D _u;
+    private Vector2D _source;
 
     private static readonly string Path1 = "C:\\Code\\VS\\FEMBEAM\\BeamFEM\\Topology";
     private static readonly string Path2 = "C:\\Users\\Lossky\\Documents\\GitHub\\FEMCOMPLEX\\FEMBEAM\\BeamFEM\\Topology";
@@ -33,10 +33,14 @@ public partial class MainViewModel : ReactiveObject
     private double _thinkness = 1;
     [Reactive]
     private TopologyStructer _topologyStructer = 
-        TopologyAssistant.ReadJSON( Path2 + "\\topology.json");
+        TopologyAssistant.ReadJSON(Path1 + "\\topology.json");
+    [Reactive]
+    private string _rightPart;
+    [Reactive]
+    private string _dirichlet;
 
     public void PrintJSON() => 
-        TopologyAssistant.WriteJSON(Path2 + "\\test.json", 
+        TopologyAssistant.WriteJSON(Path1 + "\\test.json", 
                                     _topologyStructer);
 
     public void ViewGenerateGrid()
@@ -44,15 +48,15 @@ public partial class MainViewModel : ReactiveObject
         (_point, _index, _boundary) = Models.FEM.Mesh.SystemInput.GenerateGrid(_topologyStructer);
     }
 
-    public static async Task ViewGenerateRightPart() 
+    public async Task ViewGenerateRightPart()
     {
-        string code = "(double x, double y) => {return new Vector2D(x,y); }";
+        string code = "(double x, double y) => {return Telma.Vector2D(x,y); }";
 
         var RightPart = await CSharpScript.EvaluateAsync<Func<double, double, Vector2D>>(code);
 
-        _source = RightPart(1,2);
+        var res = RightPart(1,2);
     }
-    public static async Task ViewGenerateDirichlet() 
+    public async Task ViewGenerateDirichlet()
     {
         string code = "(double x, double y) => {return new Vector2D(x,y); }";
 
@@ -119,5 +123,4 @@ public partial class MainViewModel : ReactiveObject
             _resultPoint.Add(solution.TensorEvalute(point));
         }
     }
-
 }
