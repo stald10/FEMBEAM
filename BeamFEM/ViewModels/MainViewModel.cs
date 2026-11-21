@@ -5,6 +5,7 @@ using BeamFEM.Models.FEM.Mesh;
 using BeamFEM.Models.FEM.Problem;
 using BeamFEM.Topology;
 using Microsoft.CodeAnalysis.CSharp.Scripting;
+using Microsoft.CodeAnalysis.Scripting;
 using ReactiveUI;
 using ReactiveUI.SourceGenerators;
 using SkiaSharp;
@@ -12,6 +13,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Telma;
+using static Microsoft.IO.RecyclableMemoryStreamManager;
 
 namespace BeamFEM.ViewModels;
 
@@ -22,8 +24,8 @@ public partial class MainViewModel : ReactiveObject
     private List<Vector3D> _index;
     private List<Vector3D> _boundary;
     private Mesh2D _mesh = new Mesh2D();
-    private Vector2D _u;
-    private Vector2D _source;
+    private Func<Vector2D, Vector2D> _u;
+    private Func<Vector2D, Vector2D> _source;
 
     private static readonly string Path1 = "C:\\Code\\VS\\FEMBEAM\\BeamFEM\\Topology";
     private static readonly string Path2 = "C:\\Users\\Lossky\\Documents\\GitHub\\FEMCOMPLEX\\FEMBEAM\\BeamFEM\\Topology";
@@ -33,14 +35,14 @@ public partial class MainViewModel : ReactiveObject
     private double _thinkness = 1;
     [Reactive]
     private TopologyStructer _topologyStructer = 
-        TopologyAssistant.ReadJSON(Path1 + "\\topology.json");
+        TopologyAssistant.ReadJSON(Path2 + "\\topology.json");
     [Reactive]
     private string _rightPart;
     [Reactive]
     private string _dirichlet;
 
     public void PrintJSON() => 
-        TopologyAssistant.WriteJSON(Path1 + "\\test.json", 
+        TopologyAssistant.WriteJSON(Path2 + "\\test.json", 
                                     _topologyStructer);
 
     public void ViewGenerateGrid()
@@ -50,19 +52,25 @@ public partial class MainViewModel : ReactiveObject
 
     public async Task ViewGenerateRightPart()
     {
-        string code = "(double x, double y) => {return Telma.Vector2D(x,y); }";
+        string code = $"p => new Vector2D({_rightPart})";
 
-        var RightPart = await CSharpScript.EvaluateAsync<Func<double, double, Vector2D>>(code);
-
-        var res = RightPart(1,2);
+        var options = ScriptOptions.Default
+            .AddReferences(typeof(Vector2D).Assembly).AddImports("System", "System.Math", typeof(Telma.Vector2D).Namespace!);
+        _source = await CSharpScript.EvaluateAsync<Func<Vector2D, Vector2D>>(code, options);
     }
     public async Task ViewGenerateDirichlet()
     {
-        string code = "(double x, double y) => {return new Vector2D(x,y); }";
 
-        var RightPart = await CSharpScript.EvaluateAsync<Func<double, double, Vector2D>>(code);
+        string code = $@"
+               Vector2D u(Vector2D p) => new Vector2D({_dirichlet});
+               return (Func<Vector2D, Vector2D>)u;
+        ";
 
-        _u = RightPart(1,2);
+        var options = ScriptOptions.Default
+            .AddReferences(typeof(Vector2D).Assembly).AddImports("System", "System.Math", typeof(Telma.Vector2D).Namespace!); ;
+
+        _u = await CSharpScript.EvaluateAsync<Func<Vector2D, Vector2D>>(code, options);
+
     }
 
     public void ViewGenerateMesh()
@@ -90,16 +98,20 @@ public partial class MainViewModel : ReactiveObject
 
     public void ViewStartCalculate()
     {
+
+        ViewGenerateRightPart();
+        ViewGenerateDirichlet();
+
         double _e = _topologyStructer.E / (1 - _topologyStructer.poisson * _topologyStructer.poisson);
 
-        Vector2D u(Vector2D p) => _u;
+        Vector2D u(Vector2D p) => _u(p);
 
         var problem = new TensorEllipticProblem2D(
                 Materials: [new(
                             Thinkness: _ => 1.0,
                             E: _topologyStructer.E,
                             Poisson: _topologyStructer.poisson,
-                            Source: p => _source
+                            Source: p => _source(p)
                     )],
                         BoundaryConditions: [
                         new BoundaryCondition2D.TensorDirichlet(Value: (x,_) =>  u(x)),

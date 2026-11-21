@@ -85,7 +85,7 @@
                                        />
                         </Button>
                         <Button HorizontalAlignment="Stretch"
-                                Command="">
+                                Command="{Binding ViewStartCalculate}">
                             <TextBlock Text="Решить задачу"
                                        TextWrapping="Wrap"
                                        TextAlignment="Center"/>
