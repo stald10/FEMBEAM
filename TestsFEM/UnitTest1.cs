@@ -170,6 +170,68 @@ namespace TestsFEM
     public class TensorCubicTest
     {
         [Fact]
+        public void AllDirichletSinFunction() 
+        {
+            var System = SystemInput.GeneralParametr(LocalPath.GetLocalPath2());
+
+            string gridS = System.grid.ToString();
+            double ES = System.E;
+            double PS = System.Poisson;
+
+
+            var mesh = new StringReader(gridS).ReadMesh2D(
+                coordinateSystem: IdentityTransform<Vector2D>.Instance,
+                FiniteElements.Triangle.HierarchicalTensorCubic,
+                FiniteElements.Segment.HierarchicalTensorCubic
+                );
+
+            double _E = ES / (1 - PS * PS);
+
+            static Vector2D u(Vector2D p) => new Vector2D(
+                Math.Sin(p.X),
+                Math.Cos(p.Y));
+            var problem = new TensorEllipticProblem2D(
+                Materials: [new(
+                            Thinkness: _ => 1.0,
+                            E: ES,
+                            Poisson: PS,
+                            Source: p => new Vector2D(
+                                _E*Math.Sin(p.X),
+                                _E*Math.Cos(p.Y))
+                    )],
+                        BoundaryConditions: [
+                        new BoundaryCondition2D.TensorDirichlet(Value: (x,_) =>  u(x)),
+                        new BoundaryCondition2D.Neumann(Flux: (p,_) => 0),
+                        new BoundaryCondition2D.Robin(Beta: (p,_) => 0,UBeta: (p,_) => 0),
+                        ],
+                        mesh
+            );
+
+            var solver = new TensorEllipticSolver(
+                PardisoMatrix.Factory,
+                NumericIntegratorTensor2D.Instance,
+                new PardisoSolver()
+                );
+            var solution = solver.Solve(problem, new ISolver.Params(1e-16, 20000));
+
+            var diff = solution.DifferenceTensor(p => u(p));
+            Console.WriteLine($"L2: {diff:E14}");
+
+            var pp = new Vector2D(51, 0.51);
+
+            Console.WriteLine($"Точка аналитическая {u(pp)} -> FEM: {solution.TensorEvalute(pp)} -> Ошибка: {u(pp) - solution.TensorEvalute(pp)}");
+            Console.WriteLine("=======================================================" +
+                              "=======================================================");
+            for (int i = 0; i < mesh.VertexCount; i++)
+            {
+                var point = mesh[i];
+                var analitic = u(point);
+                var fem = solution.TensorEvalute(point);
+                Console.WriteLine($"Точка аналитическая {analitic} -> FEM: {fem} -> Ошибка: {analitic - fem}");
+            }
+        }
+
+        [Fact]
         public void AllDirichletCubicFunction() 
         {
             var System = SystemInput.GeneralParametr(LocalPath.GetLocalPath2());
@@ -531,7 +593,7 @@ namespace TestsFEM
         [Fact]
         public void Beam() 
         {
-            var System = SystemInput.GeneralParametr(LocalPath.GetLocalPath());
+            var System = SystemInput.GeneralParametr(LocalPath.GetLocalPath2());
 
             string gridS = System.grid.ToString();
             double ES = System.E;
@@ -583,7 +645,7 @@ namespace TestsFEM
                 Console.WriteLine($"Точка аналитическая {analitic} -> FEM: {fem} -> Ошибка: {analitic - fem}");
             }
 
-            Console.WriteLine($"Ошибка C#Fem - Fenics: {-1.4888133545039153 - (-1.488811744761461)}");
+            Console.WriteLine($"Ошибка C#Fem - Fenics: {-1.4888133627943718 - (-1.488811744761461)}");
         }
 
     }
