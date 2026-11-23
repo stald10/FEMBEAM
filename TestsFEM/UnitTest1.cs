@@ -212,7 +212,7 @@ namespace TestsFEM
                 NumericIntegratorTensor2D.Instance,
                 new PardisoSolver()
                 );
-            var solution = solver.Solve(problem, new ISolver.Params(1e-15, 10000));
+            var solution = solver.Solve(problem, new ISolver.Params(1e-16, 20000));
 
             var diff = solution.DifferenceTensor(p => u(p));
             Console.WriteLine($"L2: {diff:E14}");
