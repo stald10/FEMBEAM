@@ -9,6 +9,7 @@ using BeamFEM.Models.FEM.Problem;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Reflection;
 using System.Text;
 using System.Xml.Linq;
 using Telma;
@@ -206,16 +207,18 @@ public sealed record Assembler<TSpace, TBoundary, TOps>(
 
 
     public void CalculateTensorStiffnes(
-        Func<int, Func<TSpace, double>> MaterialIndex,
-        double E,
-        double Poisson,
+        Func<int, Func<TSpace, double>> ThinknessIndex,
+        Func<int, Func<TSpace,double>> EIndex,
+        Func<int, Func<TSpace,double>> MuIndex,
         Action<LocalMatrix, ReadOnlySpan<int>> callback
         )
     {
         foreach (var element in Mesh.FiniteElements) 
         {
-            var material = MaterialIndex(element.MaterialIndex);
-            var local = Integrator.CalculateLocalTensorStiffness(element, material,E,Poisson);
+            var Thinkness = ThinknessIndex(element.MaterialIndex);
+            var E = EIndex(element.MaterialIndex);
+            var Poisson = MuIndex(element.MaterialIndex);
+            var local = Integrator.CalculateLocalTensorStiffness(element, Thinkness, E,Poisson);
             var indices = DofManager.CreateFreeLocalToGlobalIndexMapping(element.DOF);
             callback(local, indices);
         }

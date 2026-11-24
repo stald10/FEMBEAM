@@ -109,8 +109,8 @@ public interface IIntegrator<TSpace, TBoundary, TOps>
     LocalMatrix CalculateLocalTensorStiffness(
     IFiniteElementBase<TSpace, TSpace> element,
     Func<TSpace, double> thinkness,
-    double E,
-    double poisson
+    Func<TSpace, double> E,
+    Func<TSpace, double> poisson
 );
 
 

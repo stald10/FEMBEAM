@@ -19,8 +19,8 @@ public sealed record EllipticMaterial<TSpace>(
 
 public sealed record TensorEllipticMaterial<TSpace>(
     Func<TSpace, double> Thinkness,
-    double               E,
-    double               Poisson,
+    Func<TSpace, double> E,
+    Func<TSpace, double> Poisson,
     Func<TSpace, TSpace> Source
 ) where TSpace : IVectorBase<TSpace>;
 

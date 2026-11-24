@@ -62,13 +62,11 @@ namespace BeamFEM.Models.FEM.Problem
 
             assembler.CalculateTensorStiffnes(
                 id => problem.Materials[id].Thinkness,
-                problem.Materials[0].E,
-                problem.Materials[0].Poisson,
+                id => problem.Materials[id].E,
+                id => problem.Materials[id].Poisson,
                 AddLocalMatrixWithFixedLoadContribution
                 );
-            assembler.CalculateTensorLoad(id => problem.Materials[id].Source, rhsVector, problem.Materials[0].Thinkness);
-            //
-
+            assembler.CalculateTensorLoad(id => problem.Materials[id].Source, rhsVector, id => problem.Materials[id].Thinkness);
             //assembler.CalculateBoundaryLoadContribution(problem.BoundaryConditions, time, rhsVector);
 
             _algebraicSolver.Matrix = globalMatrix;

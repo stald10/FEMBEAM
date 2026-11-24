@@ -63,8 +63,8 @@ namespace TestsFEM
             var problem = new TensorEllipticProblem2D(
                 Materials: [new(
                             Thinkness: _ => 1.0,
-                            E: ES,
-                            Poisson: PS,
+                            E: _ => ES,
+                            Poisson: _ => PS,
                             Source: p => new Vector2D(
                                 0.0,
                                 0.0)
@@ -128,8 +128,8 @@ namespace TestsFEM
             var problem = new TensorEllipticProblem2D(
                 Materials: [new(
                             Thinkness: _ => 1.0,
-                            E: ES,
-                            Poisson: PS,
+                            E: _ => ES,
+                            Poisson: _ => PS,
                             Source: p => new Vector2D(
                                 -2.0*_E,
                                 -2.0*_E)
@@ -193,8 +193,8 @@ namespace TestsFEM
             var problem = new TensorEllipticProblem2D(
                 Materials: [new(
                             Thinkness: _ => 1.0,
-                            E: ES,
-                            Poisson: PS,
+                            E: _ => ES,
+                            Poisson: _ => PS,
                             Source: p => new Vector2D(
                                 _E*Math.Sin(p.X),
                                 _E*Math.Cos(p.Y))
@@ -231,6 +231,98 @@ namespace TestsFEM
             }
         }
 
+        private static string TwoNotMasterTriangles => """
+        4
+        0 0 
+        2 0
+        0 1
+        2 1
+        2
+        0 1 2 0
+        1 2 3 1
+        4
+        0 1 0 
+        2 3 0 
+        0 2 0 
+        1 3 0 
+        """;
+
+
+        [Fact]
+        public void AllDirichletCubicFunctionAnotherYoungsAndPuasson() 
+        {
+            var mesh = new StringReader(TwoNotMasterTriangles).ReadMesh2D(
+                coordinateSystem: IdentityTransform<Vector2D>.Instance,
+                FiniteElements.Triangle.HierarchicalTensorCubic,
+                FiniteElements.Segment.HierarchicalTensorCubic
+                );
+
+            double ES1 = 1e5;
+            double PS1 = 0.3;
+
+            double ES2 = 1e9;
+            double PS2 = 0.46;
+
+            double _E1 = ES1 / (1 - PS1 * PS1);
+            double _E2 = ES2 / (1 - PS2 * PS2);
+
+            static Vector2D u(Vector2D p) => new Vector2D(
+                p.X * p.X * p.X,
+                p.Y * p.Y * p.Y);
+            var problem = new TensorEllipticProblem2D(
+                Materials: [new(
+                            Thinkness: _ => 1.0,
+                            E: _ => ES1,
+                            Poisson: _ => PS1,
+                            Source: p => new Vector2D(
+                                -6.0*_E1*p.X,
+                                -6.0*_E1*p.Y)),
+                            new(
+                                Thinkness: _ => 1.0,
+                                E: _ => ES2,
+                                Poisson: _ => PS2,
+                                Source: p => new Vector2D(-6.0*_E2*p.X,-6.0*_E2*p.Y))],
+                        BoundaryConditions: [
+                        new BoundaryCondition2D.TensorDirichlet(Value: (x,_) =>  u(x)),
+                        new BoundaryCondition2D.Neumann(Flux: (p,_) => 0),
+                        new BoundaryCondition2D.Robin(Beta: (p,_) => 0,UBeta: (p,_) => 0),
+                        ],
+                        mesh
+            );
+
+            var solver = new TensorEllipticSolver(
+                PardisoMatrix.Factory,
+                NumericIntegratorTensor2D.Instance,
+                new PardisoSolver()
+                );
+            var solution = solver.Solve(problem, new ISolver.Params(1e-16, 20000));
+
+            var diff = solution.DifferenceTensor(p => u(p));
+            Console.WriteLine($"L2: {diff:E14}");
+
+            var pp = new Vector2D(1.75, 0.9);
+
+            Console.WriteLine($"Точка аналитическая {u(pp)} -> FEM: {solution.TensorEvalute(pp)} -> Ошибка: {u(pp) - solution.TensorEvalute(pp)}");
+            Console.WriteLine("=======================================================" +
+                              "=======================================================");
+            pp = new Vector2D(1.5, 0.51);
+
+            Console.WriteLine($"Точка аналитическая {u(pp)} -> FEM: {solution.TensorEvalute(pp)} -> Ошибка: {u(pp) - solution.TensorEvalute(pp)}");
+            Console.WriteLine("=======================================================" +
+                              "=======================================================");
+
+
+            for (int i = 0; i < mesh.VertexCount; i++)
+            {
+                var point = mesh[i];
+                var analitic = u(point);
+                var fem = solution.TensorEvalute(point);
+                Console.WriteLine($"Точка аналитическая {analitic} -> FEM: {fem} -> Ошибка: {analitic - fem}");
+            }
+        }
+
+
+
         [Fact]
         public void AllDirichletCubicFunction() 
         {
@@ -255,8 +347,8 @@ namespace TestsFEM
             var problem = new TensorEllipticProblem2D(
                 Materials: [new(
                             Thinkness: _ => 1.0,
-                            E: ES,
-                            Poisson: PS,
+                            E: _ => ES,
+                            Poisson: _ => PS,
                             Source: p => new Vector2D(
                                 -6.0*_E*p.X,
                                 -6.0*_E*p.Y)
@@ -551,8 +643,8 @@ namespace TestsFEM
             var problem = new TensorEllipticProblem2D(
                 Materials: [new(
                             Thinkness: _ => 1.0,
-                            E: ES,
-                            Poisson: PS,
+                            E: _ => ES,
+                            Poisson: _ => PS,
                             Source: p => new Vector2D(
                                 -_E*6*p.X,
                                 -_E*6*p.Y)
@@ -616,8 +708,8 @@ namespace TestsFEM
             var problem = new TensorEllipticProblem2D(
                 Materials: [new(
                             Thinkness: _ => 1.0,
-                            E: ES,
-                            Poisson: PS,
+                            E: _ => ES,
+                            Poisson: _ => PS,
                             Source: p => new Vector2D(
                                 0,
                                 -rho_g)
