@@ -70,7 +70,7 @@ public abstract record BoundaryCondition<TSpace>
     /// </summary>
     /// <param name="Flux"></param>
     public sealed record TensorNeumann(
-        Func<TSpace, TSpace, TSpace> Flux
+        Func<TSpace, TSpace> Flux
     ) : BoundaryCondition<TSpace>();
 
     /// <summary>

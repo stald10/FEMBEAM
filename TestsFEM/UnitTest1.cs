@@ -240,11 +240,12 @@ namespace TestsFEM
         2
         0 1 2 0
         1 2 3 1
-        4
+        5
         0 1 0 
         2 3 0 
         0 2 0 
         1 3 0 
+        1 2 1
         """;
 
 
@@ -284,7 +285,21 @@ namespace TestsFEM
                                 Source: p => new Vector2D(-6.0*_E2*p.X,-6.0*_E2*p.Y))],
                         BoundaryConditions: [
                         new BoundaryCondition2D.TensorDirichlet(Value: (x,_) =>  u(x)),
-                        new BoundaryCondition2D.Neumann(Flux: (p,_) => 0),
+                        new BoundaryCondition2D.TensorNeumann(Flux: p => {
+                             
+                            var X1sigm = _E1-_E2;
+                            var Y1sigm = PS1*_E1 - PS2*_E2;
+                            
+                            var X2sigm = Y1sigm;
+                            var Y2sigm = X1sigm;
+
+                            var SigmaFirst = 3*p.X*p.X*X1sigm + 3*p.Y*p.Y*Y1sigm;
+                            var SigmaSecond = 3*p.X*p.X*X2sigm + 3*p.Y*p.Y*Y2sigm;
+
+                            var nX = 1/Math.Sqrt(5);
+                            var nY = 2/Math.Sqrt(5);
+                             return new Vector2D(SigmaFirst*nX,SigmaSecond*nY); 
+                        }),
                         new BoundaryCondition2D.Robin(Beta: (p,_) => 0,UBeta: (p,_) => 0),
                         ],
                         mesh
