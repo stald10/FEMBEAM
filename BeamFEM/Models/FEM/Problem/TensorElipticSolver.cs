@@ -67,7 +67,7 @@ namespace BeamFEM.Models.FEM.Problem
                 AddLocalMatrixWithFixedLoadContribution
                 );
             assembler.CalculateTensorLoad(id => problem.Materials[id].Source, rhsVector, id => problem.Materials[id].Thinkness);
-            //assembler.CalculateBoundaryLoadContribution(problem.BoundaryConditions, time, rhsVector);
+            assembler.CalculateBoundaryTensorLoadContribution(problem.BoundaryConditions, rhsVector, id => problem.Materials[id].Thinkness);
 
             _algebraicSolver.Matrix = globalMatrix;
             _algebraicSolver.Solve(

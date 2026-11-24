@@ -6,6 +6,7 @@ using BeamFEM.Models.FEM.Elements;
 using BeamFEM.Models.FEM.Integrator;
 using BeamFEM.Models.FEM.Mesh;
 using BeamFEM.Models.FEM.Problem;
+using ReactiveUI;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -279,13 +280,14 @@ public sealed record Assembler<TSpace, TBoundary, TOps>(
     public void CalculateTensorLoad(
         Func<int, Func<TSpace, TSpace>> sourceByMaterialIndex,
         Span<double> outLoad,
-        Func<TSpace, double> thinkness,
+        Func<int, Func<TSpace, double>> ThinknessIndex,
         double scale = 1.0
     ) 
     {
         foreach (var element in Mesh.FiniteElements)
         {
             var source = sourceByMaterialIndex(element.MaterialIndex);
+            var thinkness = ThinknessIndex(element.MaterialIndex);
             var load = new double[element.DOF.Count];
             Integrator.CalculateTensorLocalLoad(element, source, load, thinkness);
             AddLocalLoad(load, element.DOF, outLoad, scale);
@@ -330,6 +332,32 @@ public sealed record Assembler<TSpace, TBoundary, TOps>(
             }
         }
     }
+
+    /// <summary>
+    /// Учёт второго краевого  f_i = ∫_S2 h * N^T t^ dS
+    /// </summary>
+    /// <param name="boundaryConditions"></param>
+    /// <param name="time"></param>
+    /// <param name="outLoad"></param>
+    public void CalculateBoundaryTensorLoadContribution(
+        BoundaryCondition<TSpace>[] boundaryConditions,
+        Span<double> outLoad,
+        Func<int, Func<TSpace, double>> ThinknessIndex) 
+    {
+        foreach (var element in Mesh.BoundaryElements) 
+        {
+            switch (boundaryConditions[element.BoundaryIndex]) 
+            {
+
+                case BoundaryCondition<TSpace>.TensorNeumann(var flux):
+                    var thinkness = ThinknessIndex(element.BoundaryIndex);
+                    var load2 = new double[element.DOF.Count];
+                    Integrator.CalculateTensorLocalLoad(element, p => flux(p), load2, thinkness);
+                    break;
+            }
+        }
+    }
+
 
     /// <summary>
     /// Assembles the Robin boundary mass matrix: MS3_ij = ∫_S3 β φ_i φ_j dS.
