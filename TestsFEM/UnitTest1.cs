@@ -450,8 +450,13 @@ namespace TestsFEM
                 var point = mesh[i];
                 var analitic = u(point);
                 var fem = solution.TensorEvalute(point);
-                Console.WriteLine($"{fem}");
+                Console.WriteLine($"Point: {point};  Solution:{fem}");
             }
+
+            Console.WriteLine("===============");
+             
+            Console.WriteLine($"Point (8,2) -> ошибка Fenics-HFEM: ({0.01725039693973339 - 0.017250396939752038}, {0.04071577192716812 - 0.04071577192722973})");
+            Console.WriteLine($"Point (8,4) -> ошибка Fenics-HFEM: ({-0.017240933694928205 - (-0.017240933694950483)}, {0.0407382733331823 - 0.04073827333324148})");
 
         }
 
