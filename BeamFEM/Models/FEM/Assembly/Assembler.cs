@@ -350,7 +350,7 @@ public sealed record Assembler<TSpace, TBoundary, TOps>(
             {
 
                 case BoundaryCondition<TSpace>.TensorNeumann(var flux):
-                    var thinkness = ThinknessIndex(element.BoundaryIndex);
+                    var thinkness = ThinknessIndex(0);
                     var load2 = new double[element.DOF.Count];
                     Integrator.CalculateTensorLocalLoad(element, p => flux(p), load2, thinkness);
                     AddLocalLoad(load2, element.DOF, outLoad);
