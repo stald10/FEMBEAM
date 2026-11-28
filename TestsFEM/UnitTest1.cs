@@ -2494,6 +2494,181 @@ namespace TestsFEM
 
         }
 
+        private static string Beam => """
+        33
+        0 0
+        1 0
+        2 0
+        3 0
+        4 0
+        5 0
+        6 0
+        7 0
+        8 0
+        9 0
+        10 0
+        0 0.5
+        1 0.5
+        2 0.5
+        3 0.5
+        4 0.5
+        5 0.5
+        6 0.5
+        7 0.5
+        8 0.5
+        9 0.5
+        10 0.5
+        0 1
+        1 1
+        2 1
+        3 1
+        4 1
+        5 1
+        6 1
+        7 1
+        8 1
+        9 1
+        10 1
+        40
+        0 1 12 0
+        0 12 11 0
+        1 2 13 0
+        1 13 12 0
+        2 3 14 0
+        2 14 13 0
+        3 4 15 0
+        3 15 14 0
+        4 5 16 0
+        4 16 15 0
+        5 6 17 1
+        5 17 16 1
+        6 7 18 1
+        6 18 17 1
+        7 8 19 1
+        7 19 18 1
+        8 9 20 1
+        8 20 19 1
+        9 10 21 1
+        9 21 20 1
+        11 12 23 0
+        11 23 22 0
+        12 13 24 0
+        12 24 23 0
+        13 14 25 0
+        13 25 24 0
+        14 15 26 0
+        14 26 25 0
+        15 16 27 0
+        15 27 26 0
+        16 17 28 1
+        16 28 27 1
+        17 18 29 1
+        17 29 28 1
+        18 19 30 1
+        18 30 29 1
+        19 20 31 1
+        19 31 30 1
+        20 21 32 1
+        20 32 31 1
+        24
+        0 1 2
+        1 2 2
+        2 3 2
+        3 4 2
+        4 5 2
+        5 6 2
+        6 7 2
+        7 8 2
+        8 9 2
+        9 10 2
+        22 23 2
+        23 24 2
+        24 25 2
+        25 26 2
+        26 27 2
+        27 28 2
+        28 29 2
+        29 30 2
+        30 31 2
+        31 32 2
+        0 11 0
+        11 22 0
+        10 21 1
+        21 32 1
+        """;
+
+        [Fact]
+        public void BeamAnotherYoungs()
+        {
+            var System = SystemInput.GeneralParametr(LocalPath.GetLocalPath2());
+
+            string gridS = System.grid.ToString();
+            double ES = System.E;
+            double PS = System.Poisson;
+
+
+            var mesh = new StringReader(Beam).ReadMesh2D(
+                coordinateSystem: IdentityTransform<Vector2D>.Instance,
+                FiniteElements.Triangle.HierarchicalTensorCubic,
+                FiniteElements.Segment.HierarchicalTensorCubic
+                );
+
+            double rho_g = 1e-3;
+
+            double ES1 = 1e9;
+            double PS1 = 0.45;
+
+            double ES2 = 1e5;
+            double PS2 = 0.3;
+
+            double _E1 = ES1 / (1 - PS1 * PS1);
+            double _E2 = ES2 / (1 - PS2 * PS2);
+
+            double _E = ES / (1 - PS * PS);
+
+            static Vector2D u(Vector2D p) => new Vector2D(
+                0,
+                0);
+            var problem = new TensorEllipticProblem2D(
+                Materials: [new(
+                            Thinkness: _ => 1.0,
+                            E: _ => ES1,
+                            Poisson: _ => PS1,
+                            Source: p => new Vector2D(
+                                0,
+                                -rho_g)),
+                            new(
+                                Thinkness: _ => 1.0,
+                                E: _ => ES2,
+                                Poisson: _ => PS2,
+                                Source:  p => new Vector2D(
+                                0,
+                                -rho_g))],
+                        BoundaryConditions: [
+                        new BoundaryCondition2D.TensorDirichlet(Value: (x,_) =>  u(x)),
+                        new BoundaryCondition2D.TensorNeumann(Flux: p => {
+                            return new Vector2D(0,-100.0);
+                        }),
+                        new BoundaryCondition2D.Robin(Beta: (p,_) => 0,UBeta: (p,_) => 0),
+                        ],
+                        mesh
+            );
+            var solver = new TensorEllipticSolver(
+                PardisoMatrix.Factory,
+                NumericIntegratorTensor2D.Instance,
+                new PardisoSolver()
+                );
+            var solution = solver.Solve(problem, new ISolver.Params(1e-13, 10000));
+            for (int i = 0; i < mesh.VertexCount; i++)
+            {
+                var point = mesh[i];
+                var analitic = u(point);
+                var fem = solution.TensorEvalute(point);
+                Console.WriteLine($"Точка {point} -> FEM: {fem} -> Ошибка: {analitic - fem}");
+                //Console.WriteLine($"{fem}");
+            }
+        }
+
 
         [Fact]
         public void Deflection()
@@ -2883,6 +3058,7 @@ namespace TestsFEM
                 var analitic = u(point);
                 var fem = solution.TensorEvalute(point);
                 Console.WriteLine($"Точка аналитическая {analitic} -> FEM: {fem} -> Ошибка: {analitic - fem}");
+                //Console.WriteLine($"{fem}");
             }
         }
 
