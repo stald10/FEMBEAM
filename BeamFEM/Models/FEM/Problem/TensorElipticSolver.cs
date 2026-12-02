@@ -82,7 +82,7 @@ namespace BeamFEM.Models.FEM.Problem
                 id => problem.Materials[id].E,
                 id => problem.Materials[id].Poisson,
                 solution,
-                sigma
+                ref sigma
                 );
 
             return new(

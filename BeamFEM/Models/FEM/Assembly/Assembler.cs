@@ -213,7 +213,7 @@ public sealed record Assembler<TSpace, TBoundary, TOps>(
         Func<int, Func<TSpace, double>> EIndex,
         Func<int, Func<TSpace, double>> MuIndex,
         double[] coefficients,
-        List<List<double>> sigma
+        ref List<List<double>> sigma
         )
     {
         int ii = 0;
