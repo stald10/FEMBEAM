@@ -48,6 +48,7 @@ namespace BeamFEM.Models.FEM.Problem
             var globalMatrix = assembler.CreateGlobalMatrix();
             var rhsVector = assembler.CreateRhsVector();
             var solution = new double[dofManager.TotalDofCount];
+            List<List<double>> sigma = new(3);
 
             void AddLocalMatrixWithFixedLoadContribution(LocalMatrix local, ReadOnlySpan<int> indices)
             {
