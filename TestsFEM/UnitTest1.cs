@@ -3063,7 +3063,17 @@ namespace TestsFEM
 
             var Sigma = solution.Sigma;
 
-            
+            pp = new Vector2D(1.95, 0.95);
+
+            Console.WriteLine($"Точка аналитическая {u(pp)} -> FEM: {solution.TensorEvaluteStress(pp)}");
+            Console.WriteLine("=======================================================" +
+                              "=======================================================");
+            pp = new Vector2D(1.9, 0.02);
+
+            Console.WriteLine($"Точка аналитическая {u(pp)} -> FEM: {solution.TensorEvaluteStress(pp)}");
+            Console.WriteLine("=======================================================" +
+                              "=======================================================");
+
 
         }
 

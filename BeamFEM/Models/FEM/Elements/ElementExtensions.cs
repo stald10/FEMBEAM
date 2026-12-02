@@ -34,6 +34,12 @@ public static class FiniteElementExtensions
             return self.EvaluateAtElementTensorSpace(coefficients, ep);
         }
 
+        public double[] TensorEvaluateStress(ReadOnlySpan<double> coefficients) 
+        {
+             // element-space point
+            return self.EvaluateAtElementTensorStressSpace(coefficients);
+        }
+
         /// <summary>
         /// Evaluates mesh function value at given point inside element
         /// </summary>
@@ -49,6 +55,41 @@ public static class FiniteElementExtensions
             }
 
             return value;
+        }
+
+        public double[] EvaluateAtElementTensorStressSpace(ReadOnlySpan<double> coefficients) 
+        {
+            List<double> disp = new List<double>();
+
+            for (int i = 0; i < 3; ++i) 
+            {
+                int dofU = self.DOF.Dof[2 * i];
+                int dofV = self.DOF.Dof[2 * i + 1];
+                disp.Add(coefficients[dofU]);
+                disp.Add(coefficients[dofV]);
+            }
+            for (int e = 0; e < 3; ++e)
+            {
+                int quadBasisIdx = 3 + e;
+                int cubicBasisIdx = 6 + e;
+                int edgeStartPos = 6 + 4 * e;
+
+                disp.Add(coefficients[self.DOF.Dof[edgeStartPos + 0]]);
+                disp.Add(coefficients[self.DOF.Dof[edgeStartPos + 1]]);
+
+                disp.Add(coefficients[self.DOF.Dof[edgeStartPos + 2]]);
+                disp.Add(coefficients[self.DOF.Dof[edgeStartPos + 3]]);
+
+            }
+            {
+                int centerStartPos = 18;
+
+                disp.Add(coefficients[self.DOF.Dof[centerStartPos + 0]]);
+                disp.Add(coefficients[self.DOF.Dof[centerStartPos + 1]]);
+            }
+
+            return disp.ToArray();
+
         }
 
         public Vector2D EvaluateAtElementTensorSpace(ReadOnlySpan<double> coefficients, TBoundary point) 

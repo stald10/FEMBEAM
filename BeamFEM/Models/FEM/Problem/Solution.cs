@@ -16,6 +16,7 @@ namespace BeamFEM.Models.FEM.Problem;
 public sealed class StationarySolution<TSpace, TBoundary, TOps>(
     IMeshWithBoundaries<TSpace, TBoundary> mesh,
     double[] coefficients,
+    TensorEllipticProblem<TSpace> problem,
     List<List<double>> sigma
 )
     where TSpace : IVectorBase<TSpace>
@@ -46,6 +47,121 @@ public sealed class StationarySolution<TSpace, TBoundary, TOps>(
             throw new ArgumentException("Failed to find element at the point", nameof(point));
         return element.TensorEvaluate(_coefficients,point);
     }
+
+    public Vector3D TensorEvaluteStress(TSpace point, CoordinateSpace coordSpace = CoordinateSpace.Mesh) 
+    {
+        point = coordSpace switch
+        {
+            CoordinateSpace.Physical => Mesh.CoordinateSystem.Transform(point),
+            CoordinateSpace.Mesh => point,
+            _ => throw new NotSupportedException()
+        };
+        _searchTree ??= SearchTree<TSpace>.BuildFor(Mesh);
+        var element = _searchTree.FindElementAt(point) ??
+            throw new ArgumentException("Failed to find element at the point", nameof(point));
+
+
+        double[] ue = element.TensorEvaluateStress(_coefficients);
+
+        var material = problem.Materials[element.MaterialIndex];
+
+        var E = material.E;
+        var poisson = material.Poisson;
+
+        int n = element.DOF.Count;
+
+        var matrixD = new TensorMatrix(3, 3);
+
+        var masterCs = element.MasterElementCoordinateSystem;
+        var meshCs = element.Mesh.CoordinateSystem;
+
+        var masterInvJ = masterCs.InverseJacoby();
+        var meshInvJ = meshCs.InverseJacoby();
+
+        var ep = element.MasterElementCoordinateSystem.Transform(point);
+
+        var mp = masterCs.InverseTransform(ep);
+        var invJ = masterInvJ.MulAt<TSpace, TSpace, TSpace, TOps>(ep, meshInvJ, mp);
+
+        var jac1 = masterCs.Jacobian(ep);
+        var jac2 = meshCs.Jacobian(mp);
+
+        var jacobian = Math.Abs(jac1 * jac2);
+        //var jacobian = Math.Abs(masterCs.Jacobian(ep));
+        var matrixB = new TensorMatrix(3, n);
+
+        var Ee = E(ep);
+        var pp = poisson(ep);
+
+        double _E = E(ep) / (1 - poisson(ep) * poisson(ep));
+        matrixD[0, 0] = 1;
+        matrixD[0, 1] = poisson(ep);
+        matrixD[1, 0] = matrixD[0, 1];
+        matrixD[1, 1] = matrixD[0, 0];
+        matrixD[2, 2] = 0;
+        matrixD *= _E;
+        matrixD[2, 2] = E(ep) / (2 * (1 + poisson(ep)));
+
+        for (int i = 0; i < 3; ++i)
+        {
+
+            if (element.Basis[i].Derivatives(ep) * invJ is Vector2D deriv)
+            {
+                int dofU = 2 * i;
+                int dofV = 2 * i + 1;
+
+                matrixB[0, dofU] = deriv.X;
+                matrixB[1, dofV] = deriv.Y;
+                matrixB[2, dofU] = deriv.Y;
+                matrixB[2, dofV] = deriv.X;
+            }
+
+
+        }
+        for (int e = 0; e < 3; ++e)
+        {
+            int quadBasisIdx = 3 + e;
+            int cubicBasisIdx = 6 + e;
+            int edgeStartPos = 6 + 4 * e;
+
+
+            if (element.Basis[quadBasisIdx].Derivatives(ep) * invJ is Vector2D derivQuad)
+            {
+                matrixB[0, edgeStartPos + 0] = derivQuad.X;
+                matrixB[1, edgeStartPos + 1] = derivQuad.Y;
+                matrixB[2, edgeStartPos + 0] = derivQuad.Y;
+                matrixB[2, edgeStartPos + 1] = derivQuad.X;
+            }
+            if (element.Basis[cubicBasisIdx].Derivatives(ep) * invJ is Vector2D derivCubic)
+            {
+                matrixB[0, edgeStartPos + 2] = derivCubic.X;
+                matrixB[1, edgeStartPos + 3] = derivCubic.Y;
+                matrixB[2, edgeStartPos + 2] = derivCubic.Y;
+                matrixB[2, edgeStartPos + 3] = derivCubic.X;
+            }
+
+        }
+
+        {
+            int centerStartPos = 18;
+
+            if (element.Basis[9].Derivatives(ep) * invJ is Vector2D derivCenter)
+            {
+                matrixB[0, centerStartPos + 0] = derivCenter.X;
+                matrixB[1, centerStartPos + 1] = derivCenter.Y;
+                matrixB[2, centerStartPos + 0] = derivCenter.Y;
+                matrixB[2, centerStartPos + 1] = derivCenter.X;
+            }
+        }
+
+        var Bu = matrixB * ue;
+        var Strain = matrixD * Bu.ToArray();
+
+        return new Vector3D(Strain[0], Strain[1], Strain[2]);
+
+
+    }
+
 
     public double Evaluate(TSpace point, CoordinateSpace coordSpace = CoordinateSpace.Mesh)
     {

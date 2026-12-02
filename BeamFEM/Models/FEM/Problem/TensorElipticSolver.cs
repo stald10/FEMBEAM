@@ -88,6 +88,7 @@ namespace BeamFEM.Models.FEM.Problem
             return new(
                 mesh: mesh,
                 coefficients: solution,
+                problem,
                 sigma
             );
         }
