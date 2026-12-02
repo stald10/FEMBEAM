@@ -3060,6 +3060,11 @@ namespace TestsFEM
                 Console.WriteLine($"Точка аналитическая {analitic} -> FEM: {fem} -> Ошибка: {analitic - fem}");
                 //Console.WriteLine($"{fem}");
             }
+
+            var Sigma = solution.Sigma;
+
+            
+
         }
 
 

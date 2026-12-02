@@ -279,11 +279,7 @@ public class NumericIntegratorTensor<TSpace, TBoundary, TOps> : IIntegrator<TSpa
         //double E = 1e+5;
         //double poisson = 0.3;
 
-        
-
         var matrixD = new TensorMatrix(3, 3);
-
-
         var stiffness = new LocalMatrix(n);
 
         var masterCs = element.MasterElementCoordinateSystem;

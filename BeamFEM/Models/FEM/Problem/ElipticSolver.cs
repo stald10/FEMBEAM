@@ -85,7 +85,8 @@ public sealed class EllipticSolver<TSpace, TBoundary, TOps>(
 
         return new(
             mesh: mesh,
-            coefficients: solution
+            coefficients: solution,
+            new()
         );
     }
 }

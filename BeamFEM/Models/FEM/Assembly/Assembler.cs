@@ -214,13 +214,21 @@ public sealed record Assembler<TSpace, TBoundary, TOps>(
         Func<int, Func<TSpace, double>> MuIndex,
         double[] coefficients,
         List<List<double>> sigma
-        ) 
+        )
     {
         int ii = 0;
         int qu = 0;
 
         int N = Mesh.FiniteElements.Count();
-        int M = 0;
+        int M = Mesh.FiniteElements.First().Quadratures.Count();
+        sigma = new List<List<double>>
+        {
+            new List<double>(new double[N * M]), 
+            new List<double>(new double[N * M]), 
+            new List<double>(new double[N * M])
+        };
+
+
 
         foreach (var element in Mesh.FiniteElements)
         {
@@ -230,6 +238,7 @@ public sealed record Assembler<TSpace, TBoundary, TOps>(
             var poisson = MuIndex(element.MaterialIndex);
 
             List<double> displacement = new(element.DOF.Count);
+            
 
             for (int i = 0; i < 3; ++i)
             {
@@ -267,9 +276,11 @@ public sealed record Assembler<TSpace, TBoundary, TOps>(
             var masterInvJ = masterCs.InverseJacoby();
             var meshInvJ = meshCs.InverseJacoby();
 
+
+            qu = 0;
             foreach (var q in element.Quadratures)
             {
-                M = element.Quadratures.Count();
+                
 
                 var ep = q.Point;
                 var mp = masterCs.InverseTransform(ep);
@@ -280,9 +291,6 @@ public sealed record Assembler<TSpace, TBoundary, TOps>(
 
                 var jacobian = Math.Abs(jac1 * jac2);
                 //var jacobian = Math.Abs(masterCs.Jacobian(ep));
-
-
-
                 var matrixB = new TensorMatrix(3, n);
                 double _E = E(ep) / (1 - poisson(ep) * poisson(ep));
                 matrixD[0, 0] = 1;
@@ -347,15 +355,10 @@ public sealed record Assembler<TSpace, TBoundary, TOps>(
 
                 var Bu = matrixB * displacement.ToArray();
                 var Strain = matrixD * Bu.ToArray();
-
-                sigma[0] = new(N*M);
-                sigma[1] = new(N*M);
-                sigma[2] = new(N*M);
-
-
-                sigma[0][ii + n * qu] = Strain[0];
-                sigma[1][ii + n * qu] = Strain[2];
-                sigma[2][ii + n * qu] = Strain[1];
+                int idx = M * ii + qu;
+                sigma[0][idx] = Strain[0];
+                sigma[1][idx] = Strain[2];
+                sigma[2][idx] = Strain[1];
 
                 qu++;
             }

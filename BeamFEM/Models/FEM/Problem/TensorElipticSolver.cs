@@ -77,9 +77,18 @@ namespace BeamFEM.Models.FEM.Problem
                 solverParams
             );
 
+            assembler.CalculateStress(
+                id => problem.Materials[id].Thinkness,
+                id => problem.Materials[id].E,
+                id => problem.Materials[id].Poisson,
+                solution,
+                sigma
+                );
+
             return new(
                 mesh: mesh,
-                coefficients: solution
+                coefficients: solution,
+                sigma
             );
         }
     }

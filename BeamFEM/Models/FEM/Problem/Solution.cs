@@ -15,7 +15,8 @@ namespace BeamFEM.Models.FEM.Problem;
 
 public sealed class StationarySolution<TSpace, TBoundary, TOps>(
     IMeshWithBoundaries<TSpace, TBoundary> mesh,
-    double[] coefficients
+    double[] coefficients,
+    List<List<double>> sigma
 )
     where TSpace : IVectorBase<TSpace>
     where TBoundary : IVectorBase<TBoundary>
@@ -23,6 +24,11 @@ public sealed class StationarySolution<TSpace, TBoundary, TOps>(
 {
     public IMeshWithBoundaries<TSpace, TBoundary> Mesh { get; } = mesh;
     private readonly double[] _coefficients = coefficients;
+
+    private readonly List<List<double>> _sigma = sigma;
+
+    public List<List<double>> Sigma => _sigma;
+
     public ReadOnlySpan<double> Coefficients => _coefficients;
 
     private SearchTree<TSpace>? _searchTree = null;
