@@ -36,7 +36,7 @@ namespace BeamFEM.Models.FEM.Problem
         private readonly IIntegrator<TSpace, TBoundary, TOps> _integrator = integrator;
         private readonly ISolver _algebraicSolver = algebraicSolver;
 
-        public StationarySolution<TSpace, TBoundary> Solve(
+        public StationarySolution<TSpace, TBoundary, TOps> Solve(
                TensorEllipticProblem<TSpace> problem,
                ISolver.Params solverParams = new())
         {
