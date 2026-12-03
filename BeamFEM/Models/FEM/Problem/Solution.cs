@@ -90,8 +90,6 @@ public sealed class StationarySolution<TSpace, TBoundary, TOps>(
         //var jacobian = Math.Abs(masterCs.Jacobian(ep));
         var matrixB = new TensorMatrix(3, n);
 
-        var Ee = E(ep);
-        var pp = poisson(ep);
 
         double _E = E(ep) / (1 - poisson(ep) * poisson(ep));
         matrixD[0, 0] = 1;
