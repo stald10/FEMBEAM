@@ -2485,10 +2485,29 @@ namespace TestsFEM
                 var analitic = u(point);
                 var fem = solution.TensorEvalute(point);
                 Console.WriteLine($"Point: {point};  Solution:{fem}");
+                //Console.WriteLine($"{fem}");
             }
 
             Console.WriteLine("===============");
-             
+
+            var pp = new Vector2D(4.0,0.0);
+
+            Console.WriteLine($"Точка аналитическая {pp} -> Перемещения: {solution.TensorEvalute(pp)} -> Напряжения: -> {solution.TensorEvaluteStress(pp)}");
+
+            pp = new Vector2D(2.0,2.0);
+            Console.WriteLine($"Точка аналитическая {pp} -> Перемещения: {solution.TensorEvalute(pp)} -> Напряжения: -> {solution.TensorEvaluteStress(pp)}");
+            pp = new Vector2D(4.5,2.5);
+            Console.WriteLine($"Точка аналитическая {pp} -> Перемещения: {solution.TensorEvalute(pp)} -> Напряжения: -> {solution.TensorEvaluteStress(pp)}");
+            pp = new Vector2D(8.0,2.0);
+            Console.WriteLine($"Точка аналитическая {pp} -> Перемещения: {solution.TensorEvalute(pp)} -> Напряжения: -> {solution.TensorEvaluteStress(pp)}");
+            pp = new Vector2D(8.0,3.0);
+            Console.WriteLine($"Точка аналитическая {pp} -> Перемещения: {solution.TensorEvalute(pp)} -> Напряжения: -> {solution.TensorEvaluteStress(pp)}");
+            pp = new Vector2D(8.0,4.0);
+            Console.WriteLine($"Точка аналитическая {pp} -> Перемещения: {solution.TensorEvalute(pp)} -> Напряжения: -> {solution.TensorEvaluteStress(pp)}");
+            pp = new Vector2D(6.0,6.0);
+            Console.WriteLine($"Точка аналитическая {pp} -> Перемещения: {solution.TensorEvalute(pp)} -> Напряжения: -> {solution.TensorEvaluteStress(pp)}");
+
+
             Console.WriteLine($"Point (8,2) -> ошибка Fenics-HFEM: ({0.01725039693973339 - 0.017250396939752038}, {0.04071577192716812 - 0.04071577192722973})");
             Console.WriteLine($"Point (8,4) -> ошибка Fenics-HFEM: ({-0.017240933694928205 - (-0.017240933694950483)}, {0.0407382733331823 - 0.04073827333324148})");
 
@@ -2667,6 +2686,54 @@ namespace TestsFEM
                 Console.WriteLine($"Точка {point} -> FEM: {fem} -> Ошибка: {analitic - fem}");
                 //Console.WriteLine($"{fem}");
             }
+            for (int i = 0; i < mesh.VertexCount; i++)
+            {
+                var point = mesh[i];
+                var analitic = u(point);
+                var fem = solution.TensorEvaluteStress(point);
+
+                Console.WriteLine($"Точка {point} -> FEM: {fem}");
+                //Console.WriteLine($"{fem}");
+            }
+
+
+            var pp = new Vector2D(2, 0.0);
+
+            Console.WriteLine($"Точка аналитическая {pp} -> FEM: {solution.TensorEvaluteStress(pp)}");
+            Console.WriteLine("=======================================================" +
+                              "=======================================================");
+            pp = new Vector2D(5.0000, 0.5);
+
+            Console.WriteLine($"Точка аналитическая {pp} -> FEM: {solution.TensorEvaluteStress(pp)}");
+            Console.WriteLine("=======================================================" +
+                              "=======================================================");
+            pp = new Vector2D(6, 0);
+
+            Console.WriteLine($"Точка аналитическая {pp} -> FEM: {solution.TensorEvaluteStress(pp)}");
+            Console.WriteLine("=======================================================" +
+                              "=======================================================");
+            pp = new Vector2D(2, 1);
+
+            Console.WriteLine($"Точка аналитическая {pp} -> FEM: {solution.TensorEvaluteStress(pp)}");
+            Console.WriteLine("=======================================================" +
+                              "=======================================================");
+            pp = new Vector2D(6, 1);
+
+            Console.WriteLine($"Точка аналитическая {pp} -> FEM: {solution.TensorEvaluteStress(pp)}");
+            Console.WriteLine("=======================================================" +
+                              "=======================================================");
+            pp = new Vector2D(4.9999, 0.5);
+
+            Console.WriteLine($"Точка аналитическая {pp} -> FEM: {solution.TensorEvaluteStress(pp)}");
+            Console.WriteLine("=======================================================" +
+                              "=======================================================");
+            pp = new Vector2D(10.0000, 0.45);
+
+            Console.WriteLine($"Точка аналитическая {pp} -> FEM: {solution.TensorEvaluteStress(pp)}");
+            Console.WriteLine("=======================================================" +
+                              "=======================================================");
+
+
         }
 
 
@@ -2972,6 +3039,21 @@ namespace TestsFEM
         1 3 0 
         1 2 1
         """;
+        private static string TwoNotMasterTriangles3 => """
+        4
+        0 0 
+        2 0
+        0 1
+        2 1
+        2
+        0 1 2 0
+        1 2 3 0
+        4
+        0 1 0 
+        2 3 0 
+        0 2 0 
+        1 3 0 
+        """;
 
 
         [Fact]
@@ -3089,7 +3171,7 @@ namespace TestsFEM
             double PS = System.Poisson;
 
 
-            var mesh = new StringReader(gridS).ReadMesh2D(
+            var mesh = new StringReader(TwoNotMasterTriangles3).ReadMesh2D(
                 coordinateSystem: IdentityTransform<Vector2D>.Instance,
                 FiniteElements.Triangle.HierarchicalTensorCubic,
                 FiniteElements.Segment.HierarchicalTensorCubic
@@ -3127,7 +3209,7 @@ namespace TestsFEM
             var diff = solution.DifferenceTensor(p => u(p));
             Console.WriteLine($"L2: {diff:E14}");
 
-            var pp = new Vector2D(51, 0.51);
+            var pp = new Vector2D(1.9, 0.02);
 
             Console.WriteLine($"Точка аналитическая {u(pp)} -> FEM: {solution.TensorEvalute(pp)} -> Ошибка: {u(pp) - solution.TensorEvalute(pp)}");
             Console.WriteLine("=======================================================" +
