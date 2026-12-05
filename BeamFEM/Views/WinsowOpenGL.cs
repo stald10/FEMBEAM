@@ -30,14 +30,47 @@ public class WindowOpenGL : OpenGlControlBase
     private MeshRenderData? _pendingData;
     private bool _needsMeshUpdate = false;
 
+    private float _centerX = 0;
+    private float _centerY = 0;
+    private float _scale   = 1;
+
     public static readonly StyledProperty<MeshRenderData?> MeshDataProperty =
         AvaloniaProperty.Register<WindowOpenGL, MeshRenderData?>(nameof(MeshData));
-
     public MeshRenderData? MeshData
     {
         get => GetValue(MeshDataProperty);
         set => SetValue(MeshDataProperty, value);
     }
+
+    private const string VertexShaderSource = """
+        #version 330 core
+        layout (location = 0) in vec2 aPos;
+        
+        uniform vec2 uCenter;
+        uniform float uScale;
+
+        void main()
+        {
+            vec2 normalizedPos = (aPos - uCenter) * uScale;
+            gl_Position = vec4(normalizedPos, 0.0, 1.0);
+        }
+        """;
+    private const string FragmentShaderSourceBase = """
+        #version 330 core
+        out vec4 FragColor;
+        void main()
+        {
+            FragColor = vec4(0.6f, 0.6f, 0.6f, 1.0f);
+        }
+        """;
+    private const string FragmentShaderSourceResult = """
+        #version 330 core
+        out vec4 FragColor;
+        void main()
+        {
+            FragColor = vec4(0.2f, 0.6f, 1.0f, 0.5f);
+        }
+        """;
 
     static WindowOpenGL()
     {
@@ -49,33 +82,6 @@ public class WindowOpenGL : OpenGlControlBase
             }
         });
     }
-    private const string VertexShaderSource = """
-        #version 330 core
-        layout (location = 0) in vec2 aPos;
-
-        void main()
-        {
-            gl_Position = vec4(aPos.x, aPos.y, 0.0, 1.0);
-        }
-        """;
-
-    private const string FragmentShaderSourceBase = """
-        #version 330 core
-        out vec4 FragColor;
-        void main()
-        {
-            FragColor = vec4(0.6f, 0.6f, 0.6f, 1.0f);
-        }
-        """;
-
-    private const string FragmentShaderSourceResult = """
-        #version 330 core
-        out vec4 FragColor;
-        void main()
-        {
-            FragColor = vec4(0.2f, 0.6f, 1.0f, 0.5f);
-        }
-        """;
 
     private uint CompileShader(ShaderType type, string source)
     {
@@ -92,27 +98,69 @@ public class WindowOpenGL : OpenGlControlBase
         return shader;
     }
 
-
     public void UpdateDateMesh(List<Vector2D> verticesBase, List<Vector2D>? verticesRes, List<Telma.Vector3D> indices)
     {
         if (verticesBase == null || indices == null || indices.Count == 0) return;
 
-        // Просто запоминаем новые данные и ставим флаг, что их нужно загрузить в GPU
         _pendingData = new MeshRenderData(verticesBase, verticesRes, indices);
         _needsMeshUpdate = true;
         _indexCount = 3 * (uint)indices.Count;
-        // Просим Avalonia вызвать OnOpenGlRender (где контекст OpenGL активен!)
+
         RequestNextFrameRendering();
     }
     
+    private void FindRenderProperties(MeshRenderData data)
+    {
+        double minX = double.MaxValue, maxX = double.MinValue;
+        double minY = double.MaxValue, maxY = double.MinValue;
+
+        foreach (var p in data.VerticesBase)
+        {
+            if (p.X < minX) minX = p.X;
+            if (p.X > maxX) maxX = p.X;
+            if (p.Y < minY) minY = p.Y;
+            if (p.Y > maxY) maxY = p.Y;
+        }
+
+        if (data.VerticesRes != null && data.VerticesRes.Count == data.VerticesBase.Count)
+        {
+            foreach (var p in data.VerticesRes)
+            {
+                if (p.X < minX) minX = p.X;
+                if (p.X > maxX) maxX = p.X;
+                if (p.Y < minY) minY = p.Y;
+                if (p.Y > maxY) maxY = p.Y;
+            }
+        }
+
+        _centerX = (float)((minX + maxX) * 0.5);
+        _centerY = (float)((minY + maxY) * 0.5);
+
+        double maxSpan = Math.Max(maxX - minX, maxY - minY);
+        if (maxSpan < 1e-12) maxSpan = 1.0;
+
+        _scale = (float)(1.8 / maxSpan);
+    }
+
+    private void ApplyTransformUniforms(uint shaderProgram)
+    {
+        int centerLoc = _gl!.GetUniformLocation(shaderProgram, "uCenter");
+        int scaleLoc = _gl.GetUniformLocation(shaderProgram, "uScale");
+
+        _gl.Uniform2(centerLoc, _centerX, _centerY);
+        _gl.Uniform1(scaleLoc, _scale);
+    }
+
     private void UploadMeshToGpu(MeshRenderData data)
     {
         if (_gl == null) return;
 
+        FindRenderProperties(data);
+
         uint[] elementIndices = new uint[data.Indices.Count * 3];
         for (int i = 0; i < data.Indices.Count; ++i)
         {
-            elementIndices[3 * i] = (uint)data.Indices[i].X;
+            elementIndices[3 * i]     = (uint)data.Indices[i].X;
             elementIndices[3 * i + 1] = (uint)data.Indices[i].Y;
             elementIndices[3 * i + 2] = (uint)data.Indices[i].Z;
         }
@@ -121,7 +169,6 @@ public class WindowOpenGL : OpenGlControlBase
         _gl.BindBuffer(BufferTargetARB.ElementArrayBuffer, _ebo);
         _gl.BufferData<uint>(BufferTargetARB.ElementArrayBuffer, elementIndices, BufferUsageARB.StaticDraw);
 
-        // Загружаем базовую сетку
         float[] points = new float[data.VerticesBase.Count * 2];
         for (int i = 0; i < data.VerticesBase.Count; ++i)
         {
@@ -136,7 +183,6 @@ public class WindowOpenGL : OpenGlControlBase
         _gl.VertexAttribPointer(0, 2, VertexAttribPointerType.Float, false, 2 * sizeof(float), 0);
         _gl.EnableVertexAttribArray(0);
 
-        // Загружаем расчетную сетку
         if (data.VerticesRes != null && data.VerticesRes.Count == data.VerticesBase.Count)
         {
             for (int i = 0; i < data.VerticesRes.Count; ++i)
@@ -226,8 +272,6 @@ public class WindowOpenGL : OpenGlControlBase
     //    RequestNextFrameRendering();
     //}
 
-
-
     protected override void OnOpenGlInit(GlInterface glInterface)
     {
         base.OnOpenGlInit(glInterface);
@@ -274,31 +318,29 @@ public class WindowOpenGL : OpenGlControlBase
     {
         if (_gl == null) return;
 
-        // 1. Сначала загружаем новые данные, если они пришли!
         if (_needsMeshUpdate && _pendingData != null)
         {
             UploadMeshToGpu(_pendingData);
             _needsMeshUpdate = false;
         }
 
-        // 2. Всегда очищаем фон
         _gl.Viewport(0, 0, (uint)Bounds.Width, (uint)Bounds.Height);
         _gl.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
 
-        // 3. И только теперь выходим, если рисовать нечего
         if (_indexCount == 0) return;
 
         if (_hasResultMesh)
         {
             _gl.PolygonMode(TriangleFace.FrontAndBack, PolygonMode.Fill);
             _gl.UseProgram(_shaderProgramResult);
+            ApplyTransformUniforms(_shaderProgramResult);
             _gl.BindVertexArray(_vao2);
-            _gl.DrawElements(PrimitiveType.Triangles, _indexCount, DrawElementsType.UnsignedInt, ReadOnlySpan<uint>.Empty);
             _gl.DrawElements(PrimitiveType.Triangles, _indexCount, DrawElementsType.UnsignedInt, ReadOnlySpan<uint>.Empty);
         }
 
         _gl.PolygonMode(TriangleFace.FrontAndBack, PolygonMode.Line);
         _gl.UseProgram(_shaderProgramBase);
+        ApplyTransformUniforms(_shaderProgramBase);
         _gl.BindVertexArray(_vao1);
         _gl.DrawElements(PrimitiveType.Triangles, _indexCount, DrawElementsType.UnsignedInt, ReadOnlySpan<uint>.Empty);
 
@@ -321,6 +363,4 @@ public class WindowOpenGL : OpenGlControlBase
         }
         base.OnOpenGlDeinit(glInterface);
     }
-
 }
-
