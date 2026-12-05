@@ -125,8 +125,8 @@ public partial class MainViewModel : ReactiveObject
         var problem = new TensorEllipticProblem2D(
                 Materials: [new(
                             Thinkness: _ => 1.0,
-                            E: _topologyStructer.E,
-                            Poisson: _topologyStructer.poisson,
+                            E: _ => _topologyStructer.E,
+                            Poisson: _ => _topologyStructer.poisson,
                             Source: p => _source(p)
                     )],
                         BoundaryConditions: [
