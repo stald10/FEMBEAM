@@ -1,22 +1,100 @@
 ﻿<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:BeamFEM.ViewModels"
+        x:DataType="vm:MainViewModel"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+        xmlns:views="using:BeamFEM.Views"
+        mc:Ignorable="d" d:DesignWidth="1600" d:DesignHeight="900"
+        Width="1600" Height="900"
         x:Class="BeamFEM.Views.MainWindow"
-        x:DataType="vm:MainViewModel"
         Icon="/Assets/avalonia-logo.ico"
         Title="BeamFEM">
 
-    <Design.DataContext>
-        <!-- This only sets the DataContext for the previewer in an IDE,
-             to set the actual DataContext for runtime, set the DataContext property in code (look at App.axaml.cs) -->
-        <vm:MainViewModel />
-    </Design.DataContext>
 
-    <TextBox Text="{Binding Greeting}"
-             HorizontalAlignment="Center"
-             VerticalAlignment="Center" />
-
+    <Grid ColumnDefinitions="*, 200">
+        <views:WindowOpenGL Grid.Column="0" 
+                    Margin="10" 
+                    MeshData="{Binding MeshData}" />
+        <StackPanel Grid.Column="1" Margin="10" Spacing="5">
+            <Grid RowDefinitions="*,*,*">
+                <StackPanel Grid.Row="0" Margin="0" Spacing="5">
+                    <TextBlock Text="Генератор"
+                               FontSize="14"
+                               FontWeight="Bold"
+                               HorizontalAlignment="Center"
+                               Margin="0,0,0,5"/>
+                    <Grid ColumnDefinitions="25,*" Margin="0">
+                        <Grid Grid.Column="0" Margin="0,0,0,0">
+                            <StackPanel Spacing="19" Margin="0,9,0,0">
+                                <TextBlock TextAlignment="Left" Text="Lx" />
+                                <TextBlock TextAlignment="Left" Text="Ly" />
+                                <TextBlock TextAlignment="Left" Text="Nx" />
+                                <TextBlock TextAlignment="Left" Text="Ny" />
+                                <TextBlock TextAlignment="Left" Text="E" />
+                                <TextBlock TextAlignment="Left" Text="ν" />
+                                <TextBlock TextAlignment="Left" Text="h" />
+                            </StackPanel>
+                        </Grid>
+                        <Grid Grid.Column="2" Margin="0">
+                            <StackPanel Spacing="5">
+                                <NumericUpDown ShowButtonSpinner="False"
+                                               PlaceholderText="Enter num"
+                                               Value="{Binding TopologyStructer.Lx}"
+                                               Minimum="0"/>
+                                <NumericUpDown ShowButtonSpinner="False"
+                                               PlaceholderText="Enter num"
+                                               Value="{Binding TopologyStructer.Ly}"
+                                               Minimum="0"/>
+                                <NumericUpDown ShowButtonSpinner="False"
+                                               PlaceholderText="Enter num"
+                                               Value="{Binding TopologyStructer.Nx}"
+                                               FormatString="0"
+                                               Minimum="1"/>
+                                <NumericUpDown ShowButtonSpinner="False"
+                                               PlaceholderText="Enter num"
+                                               Value="{Binding TopologyStructer.Ny}"
+                                               FormatString="0"
+                                               Minimum="1"/>
+                                <NumericUpDown ShowButtonSpinner="False"
+                                               PlaceholderText="Enter num"
+                                               Value="{Binding TopologyStructer.E}"/>
+                                <NumericUpDown ShowButtonSpinner="False"
+                                               PlaceholderText="Enter num"
+                                               Value="{Binding TopologyStructer.poisson}"/>
+                                <NumericUpDown ShowButtonSpinner="False"
+                                               PlaceholderText="Enter num"
+                                               Value="{Binding Thinkness}"/>
+                            </StackPanel>
+                        </Grid>
+                    </Grid>
+                </StackPanel>
+                <Grid Grid.Row="1" Margin="0 10 0 10">
+                            <StackPanel Spacing="5">
+                                <TextBlock TextAlignment="Center" Text="Dirichlet" />
+                                <TextBox Text="{Binding Dirichlet}" PlaceholderText="Enter first condition"/>
+                                <TextBlock TextAlignment="Center" Text="Right part" />
+                                <TextBox Text="{Binding RightPart}" PlaceholderText="Enter right part"/>
+                            </StackPanel>
+                        </Grid>
+                <StackPanel Grid.Row="2" Margin="0,10,0,10" Spacing="0" >
+                    <StackPanel VerticalAlignment="Top" Spacing ="5">
+                        <Button HorizontalAlignment="Stretch"
+                                Command="{Binding ViewInizializeProblem}">
+                            <TextBlock Text="Сгенерировать сетку"
+                                       TextWrapping="Wrap"
+                                       TextAlignment="Center"
+                                       />
+                        </Button>
+                        <Button HorizontalAlignment="Stretch"
+                                Command="{Binding ViewStartCalculate}">
+                            <TextBlock Text="Решить задачу"
+                                       TextWrapping="Wrap"
+                                       TextAlignment="Center"/>
+                        </Button>
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
+        </StackPanel>
+    </Grid>
 </Window>
