@@ -13,7 +13,9 @@
 
 
     <Grid ColumnDefinitions="*, 200">
-        <views:WindowOpenGL Grid.Column="0" Margin="10" />
+        <views:WindowOpenGL Grid.Column="0" 
+                    Margin="10" 
+                    MeshData="{Binding MeshData}" />
         <StackPanel Grid.Column="1" Margin="10" Spacing="5">
             <Grid RowDefinitions="*,*,*">
                 <StackPanel Grid.Row="0" Margin="0" Spacing="5">

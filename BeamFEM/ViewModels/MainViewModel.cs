@@ -13,6 +13,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Telma;
+using BeamFEM.Views;
 using static Microsoft.IO.RecyclableMemoryStreamManager;
 
 namespace BeamFEM.ViewModels;
@@ -27,8 +28,11 @@ public partial class MainViewModel : ReactiveObject
     private Func<Vector2D, Vector2D> _u;
     private Func<Vector2D, Vector2D> _source;
 
-    private static readonly string Path1 = "C:\\Code\\VS\\FEMBEAM\\BeamFEM\\Topology";
-    private static readonly string Path2 = "C:\\Users\\Lossky\\Documents\\GitHub\\FEMCOMPLEX\\FEMBEAM\\BeamFEM\\Topology";
+    public List<Vector3D> Index => _index;
+    public List<Vector2D> Point => _point;
+
+    private static readonly string Path2 = "C:\\Code\\VS\\FEMBEAM\\BeamFEM\\Topology";
+    private static readonly string Path1 = "C:\\Users\\Lossky\\Documents\\GitHub\\FEMCOMPLEX\\FEMBEAM\\BeamFEM\\Topology";
 
 
     [Reactive]
@@ -44,6 +48,9 @@ public partial class MainViewModel : ReactiveObject
     public void PrintJSON() => 
         TopologyAssistant.WriteJSON(Path2 + "\\test.json", 
                                     _topologyStructer);
+
+    [Reactive]
+    private MeshRenderData? _meshData;
 
     public void ViewGenerateGrid()
     {
@@ -92,15 +99,24 @@ public partial class MainViewModel : ReactiveObject
     }
     public void ViewInizializeProblem()
     {
+        _mesh = new Mesh2D();
+        _resultPoint = null!;
+
         ViewGenerateGrid();
         ViewGenerateMesh();
+
+        MeshData = new MeshRenderData(_point, null, _index);
     }
 
-    public void ViewStartCalculate()
+    public async Task ViewStartCalculate()
     {
+        if (_point == null || _mesh.VertexCount == 0)
+        {
+            ViewInizializeProblem();
+        }
 
-        ViewGenerateRightPart();
-        ViewGenerateDirichlet();
+        await ViewGenerateRightPart();
+        await ViewGenerateDirichlet();
 
         double _e = _topologyStructer.E / (1 - _topologyStructer.poisson * _topologyStructer.poisson);
 
@@ -134,5 +150,6 @@ public partial class MainViewModel : ReactiveObject
             var analitic = u(point);
             _resultPoint.Add(solution.TensorEvalute(point));
         }
+        MeshData = new MeshRenderData(_point, _resultPoint, _index);
     }
 }
