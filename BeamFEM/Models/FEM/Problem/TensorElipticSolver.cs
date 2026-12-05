@@ -36,7 +36,7 @@ namespace BeamFEM.Models.FEM.Problem
         private readonly IIntegrator<TSpace, TBoundary, TOps> _integrator = integrator;
         private readonly ISolver _algebraicSolver = algebraicSolver;
 
-        public StationarySolution<TSpace, TBoundary> Solve(
+        public StationarySolution<TSpace, TBoundary, TOps> Solve(
                TensorEllipticProblem<TSpace> problem,
                ISolver.Params solverParams = new())
         {
@@ -48,6 +48,7 @@ namespace BeamFEM.Models.FEM.Problem
             var globalMatrix = assembler.CreateGlobalMatrix();
             var rhsVector = assembler.CreateRhsVector();
             var solution = new double[dofManager.TotalDofCount];
+            List<List<double>> sigma = new(3);
 
             void AddLocalMatrixWithFixedLoadContribution(LocalMatrix local, ReadOnlySpan<int> indices)
             {
@@ -62,14 +63,12 @@ namespace BeamFEM.Models.FEM.Problem
 
             assembler.CalculateTensorStiffnes(
                 id => problem.Materials[id].Thinkness,
-                problem.Materials[0].E,
-                problem.Materials[0].Poisson,
+                id => problem.Materials[id].E,
+                id => problem.Materials[id].Poisson,
                 AddLocalMatrixWithFixedLoadContribution
                 );
-            assembler.CalculateTensorLoad(id => problem.Materials[id].Source, rhsVector, problem.Materials[0].Thinkness);
-            //
-
-            //assembler.CalculateBoundaryLoadContribution(problem.BoundaryConditions, time, rhsVector);
+            assembler.CalculateTensorLoad(id => problem.Materials[id].Source, rhsVector, id => problem.Materials[id].Thinkness);
+            assembler.CalculateBoundaryTensorLoadContribution(problem.BoundaryConditions, rhsVector, id => problem.Materials[id].Thinkness);
 
             _algebraicSolver.Matrix = globalMatrix;
             _algebraicSolver.Solve(
@@ -78,9 +77,19 @@ namespace BeamFEM.Models.FEM.Problem
                 solverParams
             );
 
+            assembler.CalculateStress(
+                id => problem.Materials[id].Thinkness,
+                id => problem.Materials[id].E,
+                id => problem.Materials[id].Poisson,
+                solution,
+                ref sigma
+                );
+
             return new(
                 mesh: mesh,
-                coefficients: solution
+                coefficients: solution,
+                problem,
+                sigma
             );
         }
     }

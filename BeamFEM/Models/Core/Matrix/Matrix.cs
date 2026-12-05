@@ -7,6 +7,7 @@ using System.Text;
 using Avalonia.Data;
 using System.Runtime.CompilerServices;
 using Telma;
+using Telma.Extensions;
 
 namespace BeamFEM.Models.Core.Matrix;
 
@@ -62,15 +63,15 @@ public sealed class TensorMatrix(int n1, int n2) : IMatrix
         return Interim;
     }
 
-    public static Span<double> operator *(TensorMatrix A, Vector2D vec) 
+    public static Span<double> Mult(TensorMatrix A, ReadOnlySpan<double> vec) 
     {
         Span<double> res = new double[A.Row];
 
         double val = 0;
 
-        for (int i = 0; i < A.Row; ++i) 
+        for (int i = 0; i < A.Row; ++i)
         {
-            for (int j = 0; j < A.Column; ++j) 
+            for (int j = 0; j < A.Column; ++j)
             {
                 val += A[i, j] * vec[j];
             }
@@ -79,8 +80,12 @@ public sealed class TensorMatrix(int n1, int n2) : IMatrix
         }
 
         return res;
-
     }
+
+    public static Span<double> operator *(TensorMatrix A, Vector2D vec) =>
+        Mult(A, vec.AsSpan());
+    public static Span<double> operator *(TensorMatrix A, double[] vec) =>
+        Mult(A, vec);
 
 
 }

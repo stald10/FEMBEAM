@@ -19,8 +19,8 @@ public sealed record EllipticMaterial<TSpace>(
 
 public sealed record TensorEllipticMaterial<TSpace>(
     Func<TSpace, double> Thinkness,
-    double               E,
-    double               Poisson,
+    Func<TSpace, double> E,
+    Func<TSpace, double> Poisson,
     Func<TSpace, TSpace> Source
 ) where TSpace : IVectorBase<TSpace>;
 
@@ -70,7 +70,7 @@ public abstract record BoundaryCondition<TSpace>
     /// </summary>
     /// <param name="Flux"></param>
     public sealed record TensorNeumann(
-        Func<TSpace, TSpace, TSpace> Flux
+        Func<TSpace, TSpace> Flux
     ) : BoundaryCondition<TSpace>();
 
     /// <summary>

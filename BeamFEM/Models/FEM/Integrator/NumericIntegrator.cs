@@ -272,18 +272,14 @@ public class NumericIntegratorTensor<TSpace, TBoundary, TOps> : IIntegrator<TSpa
     public void CalculateTensorLocalLoad(IFiniteElementBase<TSpace, TBoundary> element, Func<TSpace, TSpace> source, Span<double> outLoad, Func<TSpace, double> thinkness)
             => CalculateTensorLocalLoad<TBoundary>(element, source, outLoad, thinkness);
 
-    public LocalMatrix CalculateLocalTensorStiffness(IFiniteElementBase<TSpace, TSpace> element, Func<TSpace, double> thinkness, double E, double poisson)
+    public LocalMatrix CalculateLocalTensorStiffness(IFiniteElementBase<TSpace, TSpace> element, Func<TSpace, double> thinkness, Func<TSpace, double> E, Func<TSpace, double> poisson)
     {
         int n = element.DOF.Count;
 
         //double E = 1e+5;
         //double poisson = 0.3;
 
-        double _E = E / (1 - poisson * poisson);
-
         var matrixD = new TensorMatrix(3, 3);
-
-
         var stiffness = new LocalMatrix(n);
 
         var masterCs = element.MasterElementCoordinateSystem;
@@ -292,15 +288,7 @@ public class NumericIntegratorTensor<TSpace, TBoundary, TOps> : IIntegrator<TSpa
         var masterInvJ = masterCs.InverseJacoby();
         var meshInvJ = meshCs.InverseJacoby();
 
-        matrixD[0, 0] = 1;
-        matrixD[0, 1] = poisson;
-        matrixD[1, 0] = matrixD[0, 1];
-        matrixD[1, 1] = matrixD[0, 0];
-        matrixD[2, 2] = 0;
 
-        matrixD *= _E;
-
-        matrixD[2, 2] = E / (2 * (1 + poisson));
 
         foreach (var q in element.Quadratures)
         {
@@ -315,6 +303,19 @@ public class NumericIntegratorTensor<TSpace, TBoundary, TOps> : IIntegrator<TSpa
             //var jacobian = Math.Abs(masterCs.Jacobian(ep));
 
             var matrixB = new TensorMatrix(3, n);
+
+
+            double _E = E(ep) / (1 - poisson(ep) * poisson(ep));
+
+            matrixD[0, 0] = 1;
+            matrixD[0, 1] = poisson(ep);
+            matrixD[1, 0] = matrixD[0, 1];
+            matrixD[1, 1] = matrixD[0, 0];
+            matrixD[2, 2] = 0;
+
+            matrixD *= _E;
+
+            matrixD[2, 2] = E(ep) / (2 * (1 + poisson(ep)));
 
 
             for (int i = 0; i < 3; ++i)
@@ -533,7 +534,7 @@ public class NumericIntegrator<TSpace, TBoundary, TOps> : IIntegrator<TSpace, TB
     public void CalculateTensorLocalLoad(IFiniteElementBase<TSpace, TBoundary> element, Func<TSpace, TSpace> source, Span<double> outLoad, Func<TSpace, double> thinkness)
            => throw new NotSupportedException();
 
-    public LocalMatrix CalculateLocalTensorStiffness(IFiniteElementBase<TSpace, TSpace> element, Func<TSpace, double> thinkness, double E, double poisson)
+    public LocalMatrix CalculateLocalTensorStiffness(IFiniteElementBase<TSpace, TSpace> element, Func<TSpace, double> thinkness, Func<TSpace, double> E, Func<TSpace, double> poisson)
         => throw new NotSupportedException();
 }
 

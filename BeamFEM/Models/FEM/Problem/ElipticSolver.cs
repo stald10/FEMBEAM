@@ -30,7 +30,7 @@ public sealed class EllipticSolver<TSpace, TBoundary, TOps>(
     private readonly IIntegrator<TSpace, TBoundary, TOps> _integrator = integrator;
     private readonly ISolver _algebraicSolver = algebraicSolver;
 
-    public StationarySolution<TSpace, TBoundary> Solve(
+    public StationarySolution<TSpace, TBoundary, TOps> Solve(
         EllipticProblem<TSpace> problem,
         ISolver.Params solverParams = new()
     )
@@ -85,7 +85,9 @@ public sealed class EllipticSolver<TSpace, TBoundary, TOps>(
 
         return new(
             mesh: mesh,
-            coefficients: solution
+            coefficients: solution,
+            null,
+            new()
         );
     }
 }

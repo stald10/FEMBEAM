@@ -6,9 +6,12 @@ using BeamFEM.Models.FEM.Elements;
 using BeamFEM.Models.FEM.Integrator;
 using BeamFEM.Models.FEM.Mesh;
 using BeamFEM.Models.FEM.Problem;
+using ReactiveUI;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
+using System.Reflection;
 using System.Text;
 using System.Xml.Linq;
 using Telma;
@@ -205,17 +208,179 @@ public sealed record Assembler<TSpace, TBoundary, TOps>(
     }
 
 
+    public void CalculateStress(
+        Func<int, Func<TSpace, double>> ThinknessIndex,
+        Func<int, Func<TSpace, double>> EIndex,
+        Func<int, Func<TSpace, double>> MuIndex,
+        double[] coefficients,
+        ref List<List<double>> sigma
+        )
+    {
+        int ii = 0;
+        int qu = 0;
+
+        int N = Mesh.FiniteElements.Count();
+        int M = Mesh.FiniteElements.First().Quadratures.Count();
+        sigma = new List<List<double>>
+        {
+            new List<double>(new double[N * M]), 
+            new List<double>(new double[N * M]), 
+            new List<double>(new double[N * M])
+        };
+
+
+
+        foreach (var element in Mesh.FiniteElements)
+        {
+
+            var Thinkness = ThinknessIndex(element.MaterialIndex);
+            var E = EIndex(element.MaterialIndex);
+            var poisson = MuIndex(element.MaterialIndex);
+
+            List<double> displacement = new(element.DOF.Count);
+            
+
+            for (int i = 0; i < 3; ++i)
+            {
+                int dofU = element.DOF.Dof[2 * i];
+                int dofV = element.DOF.Dof[2 * i + 1];
+                displacement.Add(coefficients[dofU]);
+                displacement.Add(coefficients[dofV]);
+            }
+            for (int e = 0; e < 3; ++e)
+            {
+                int quadBasisIdx = 3 + e;
+                int cubicBasisIdx = 6 + e;
+                int edgeStartPos = 6 + 4 * e;
+
+                displacement.Add(coefficients[element.DOF.Dof[edgeStartPos + 0]]);
+                displacement.Add(coefficients[element.DOF.Dof[edgeStartPos + 1]]);
+
+                displacement.Add(coefficients[element.DOF.Dof[edgeStartPos + 2]]);
+                displacement.Add(coefficients[element.DOF.Dof[edgeStartPos + 3]]);
+            }
+            {
+                int centerStartPos = 18;
+
+                displacement.Add(coefficients[element.DOF.Dof[centerStartPos + 0]]);
+                displacement.Add(coefficients[element.DOF.Dof[centerStartPos + 1]]);
+            }
+
+            int n = element.DOF.Count;
+
+            var matrixD = new TensorMatrix(3, 3);
+
+            var masterCs = element.MasterElementCoordinateSystem;
+            var meshCs = element.Mesh.CoordinateSystem;
+
+            var masterInvJ = masterCs.InverseJacoby();
+            var meshInvJ = meshCs.InverseJacoby();
+
+
+            qu = 0;
+            foreach (var q in element.Quadratures)
+            {
+                
+
+                var ep = q.Point;
+                var mp = masterCs.InverseTransform(ep);
+                var invJ = masterInvJ.MulAt<TSpace, TSpace, TSpace, TOps>(ep, meshInvJ, mp);
+
+                var jac1 = masterCs.Jacobian(ep);
+                var jac2 = meshCs.Jacobian(mp);
+
+                var jacobian = Math.Abs(jac1 * jac2);
+                //var jacobian = Math.Abs(masterCs.Jacobian(ep));
+                var matrixB = new TensorMatrix(3, n);
+                double _E = E(ep) / (1 - poisson(ep) * poisson(ep));
+                matrixD[0, 0] = 1;
+                matrixD[0, 1] = poisson(ep);
+                matrixD[1, 0] = matrixD[0, 1];
+                matrixD[1, 1] = matrixD[0, 0];
+                matrixD[2, 2] = 0;
+                matrixD *= _E;
+                matrixD[2, 2] = E(ep) / (2 * (1 + poisson(ep)));
+
+                for (int i = 0; i < 3; ++i)
+                {
+
+                    if (element.Basis[i].Derivatives(ep) * invJ is Vector2D deriv)
+                    {
+                        int dofU = 2 * i;
+                        int dofV = 2 * i + 1;
+
+                        matrixB[0, dofU] = deriv.X;
+                        matrixB[1, dofV] = deriv.Y;
+                        matrixB[2, dofU] = deriv.Y;
+                        matrixB[2, dofV] = deriv.X;
+                    }
+
+
+                }
+                for (int e = 0; e < 3; ++e)
+                {
+                    int quadBasisIdx = 3 + e;
+                    int cubicBasisIdx = 6 + e;
+                    int edgeStartPos = 6 + 4 * e;
+
+
+                    if (element.Basis[quadBasisIdx].Derivatives(ep) * invJ is Vector2D derivQuad)
+                    {
+                        matrixB[0, edgeStartPos + 0] = derivQuad.X;
+                        matrixB[1, edgeStartPos + 1] = derivQuad.Y;
+                        matrixB[2, edgeStartPos + 0] = derivQuad.Y;
+                        matrixB[2, edgeStartPos + 1] = derivQuad.X;
+                    }
+                    if (element.Basis[cubicBasisIdx].Derivatives(ep) * invJ is Vector2D derivCubic)
+                    {
+                        matrixB[0, edgeStartPos + 2] = derivCubic.X;
+                        matrixB[1, edgeStartPos + 3] = derivCubic.Y;
+                        matrixB[2, edgeStartPos + 2] = derivCubic.Y;
+                        matrixB[2, edgeStartPos + 3] = derivCubic.X;
+                    }
+
+                }
+
+                {
+                    int centerStartPos = 18;
+
+                    if (element.Basis[9].Derivatives(ep) * invJ is Vector2D derivCenter)
+                    {
+                        matrixB[0, centerStartPos + 0] = derivCenter.X;
+                        matrixB[1, centerStartPos + 1] = derivCenter.Y;
+                        matrixB[2, centerStartPos + 0] = derivCenter.Y;
+                        matrixB[2, centerStartPos + 1] = derivCenter.X;
+                    }
+                }
+
+                var Bu = matrixB * displacement.ToArray();
+                var Strain = matrixD * Bu.ToArray();
+                int idx = M * ii + qu;
+                sigma[0][idx] = Strain[0];
+                sigma[1][idx] = Strain[2];
+                sigma[2][idx] = Strain[1];
+
+                qu++;
+            }
+            ii++;
+
+        }
+    }
+
+
     public void CalculateTensorStiffnes(
-        Func<int, Func<TSpace, double>> MaterialIndex,
-        double E,
-        double Poisson,
+        Func<int, Func<TSpace, double>> ThinknessIndex,
+        Func<int, Func<TSpace,double>> EIndex,
+        Func<int, Func<TSpace,double>> MuIndex,
         Action<LocalMatrix, ReadOnlySpan<int>> callback
         )
     {
         foreach (var element in Mesh.FiniteElements) 
         {
-            var material = MaterialIndex(element.MaterialIndex);
-            var local = Integrator.CalculateLocalTensorStiffness(element, material,E,Poisson);
+            var Thinkness = ThinknessIndex(element.MaterialIndex);
+            var E = EIndex(element.MaterialIndex);
+            var Poisson = MuIndex(element.MaterialIndex);
+            var local = Integrator.CalculateLocalTensorStiffness(element, Thinkness, E,Poisson);
             var indices = DofManager.CreateFreeLocalToGlobalIndexMapping(element.DOF);
             callback(local, indices);
         }
@@ -276,13 +441,14 @@ public sealed record Assembler<TSpace, TBoundary, TOps>(
     public void CalculateTensorLoad(
         Func<int, Func<TSpace, TSpace>> sourceByMaterialIndex,
         Span<double> outLoad,
-        Func<TSpace, double> thinkness,
+        Func<int, Func<TSpace, double>> ThinknessIndex,
         double scale = 1.0
     ) 
     {
         foreach (var element in Mesh.FiniteElements)
         {
             var source = sourceByMaterialIndex(element.MaterialIndex);
+            var thinkness = ThinknessIndex(element.MaterialIndex);
             var load = new double[element.DOF.Count];
             Integrator.CalculateTensorLocalLoad(element, source, load, thinkness);
             AddLocalLoad(load, element.DOF, outLoad, scale);
@@ -327,6 +493,33 @@ public sealed record Assembler<TSpace, TBoundary, TOps>(
             }
         }
     }
+
+    /// <summary>
+    /// Учёт второго краевого  f_i = ∫_S2 h * N^T t^ dS
+    /// </summary>
+    /// <param name="boundaryConditions"></param>
+    /// <param name="time"></param>
+    /// <param name="outLoad"></param>
+    public void CalculateBoundaryTensorLoadContribution(
+        BoundaryCondition<TSpace>[] boundaryConditions,
+        Span<double> outLoad,
+        Func<int, Func<TSpace, double>> ThinknessIndex) 
+    {
+        foreach (var element in Mesh.BoundaryElements) 
+        {
+            switch (boundaryConditions[element.BoundaryIndex]) 
+            {
+
+                case BoundaryCondition<TSpace>.TensorNeumann(var flux):
+                    var thinkness = ThinknessIndex(0);
+                    var load2 = new double[element.DOF.Count];
+                    Integrator.CalculateTensorLocalLoad(element, p => flux(p), load2, thinkness);
+                    AddLocalLoad(load2, element.DOF, outLoad);
+                    break;
+            }
+        }
+    }
+
 
     /// <summary>
     /// Assembles the Robin boundary mass matrix: MS3_ij = ∫_S3 β φ_i φ_j dS.
