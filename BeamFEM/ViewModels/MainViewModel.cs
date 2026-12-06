@@ -155,7 +155,6 @@ public partial class MainViewModel : ReactiveObject
             _resultPoint.Add(solution.TensorEvalute(point) + Point[i]);
             displacements.Add(_resultPoint[i].Norm);
         }
-        //Заменить null на массив скаляров:
         MeshData = new MeshRenderData(_point, _resultPoint, _index, displacements, solution.Sigma[0]);
     }
 }

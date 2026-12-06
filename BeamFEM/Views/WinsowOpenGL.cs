@@ -1,6 +1,8 @@
 ﻿using Avalonia;
 using Avalonia.OpenGL;
 using Avalonia.OpenGL.Controls;
+using Avalonia.Input;
+using Avalonia.Rendering;
 using BeamFEM.ViewModels;
 using Silk.NET.OpenGL;
 using SkiaSharp;
@@ -19,7 +21,7 @@ public record MeshRenderData(
     List<double>? Stresses
 );
 
-public class WindowOpenGL : OpenGlControlBase
+public class WindowOpenGL : OpenGlControlBase, ICustomHitTest
 {
     private GL? _gl;
     private uint _shaderProgramBase;
@@ -35,6 +37,9 @@ public class WindowOpenGL : OpenGlControlBase
     private float _centerX = 0;
     private float _centerY = 0;
     private float _scale   = 1;
+    private bool _isDragging = false;
+    private Point _lastMousePosition;
+
     private float _minDisp, _maxDisp;
     private float _minStress, _maxStress;
 
@@ -146,6 +151,91 @@ public class WindowOpenGL : OpenGlControlBase
             control.RequestNextFrameRendering();
         });
     }
+    public WindowOpenGL()
+    {
+        ClipToBounds = true;
+    }
+
+    public bool HitTest(Point point) => Bounds.Contains(point);
+
+    // 1. Нажатие кнопки мыши — начинаем перетаскивание
+    protected override void OnPointerPressed(PointerPressedEventArgs e)
+    {
+        base.OnPointerPressed(e);
+        var point = e.GetCurrentPoint(this);
+
+        // Реагируем на левую или среднюю (колесико) кнопку мыши
+        if (point.Properties.IsLeftButtonPressed || point.Properties.IsMiddleButtonPressed)
+        {
+            _isDragging = true;
+            _lastMousePosition = point.Position;
+            e.Pointer.Capture(this); // Захватываем мышь, чтобы не терять её при выходе за край окна
+        }
+    }
+
+    // 2. Движение мыши — сдвигаем центр камеры (_centerX, _centerY)
+    protected override void OnPointerMoved(PointerEventArgs e)
+    {
+        base.OnPointerMoved(e);
+        if (!_isDragging || Bounds.Width <= 0 || Bounds.Height <= 0) return;
+
+        var currentPos = e.GetPosition(this);
+        var delta = currentPos - _lastMousePosition;
+        _lastMousePosition = currentPos;
+
+        // Переводим смещение в пикселях в нормализованные координаты OpenGL (ширина/высота экрана = 2.0 единицы)
+        // Делим на _scale, чтобы скорость движения не зависела от приближения
+        float dx = (float)(delta.X / Bounds.Width) * 2.0f / _scale;
+        float dy = (float)(delta.Y / Bounds.Height) * 2.0f / _scale;
+
+        // Вычитаем dx (тянем сцену за курсором), а dy прибавляем (так как в Avalonia ось Y направлена вниз, а в OpenGL — вверх)
+        _centerX -= dx;
+        _centerY += dy;
+
+        RequestNextFrameRendering();
+    }
+
+    // 3. Отпускание кнопки мыши — завершаем перетаскивание
+    protected override void OnPointerReleased(PointerReleasedEventArgs e)
+    {
+        base.OnPointerReleased(e);
+        if (_isDragging)
+        {
+            _isDragging = false;
+            e.Pointer.Capture(null);
+        }
+    }
+
+    // 4. Вращение колесика — приближаем или отдаляем (_scale)
+    protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
+    {
+        base.OnPointerWheelChanged(e);
+        if (Bounds.Width <= 0 || Bounds.Height <= 0) return;
+
+        // Коэффициент зума (1.15 на один щелчок колесика)
+        float zoomFactor = e.Delta.Y > 0 ? 1.15f : (1.0f / 1.15f);
+
+        // --- ЗУМ В ТОЧКУ КУРСОРА (чтобы приближалось именно то место, куда указывает мышь) ---
+        var mousePos = e.GetPosition(this);
+
+        // Переводим позицию курсора из пикселей в координаты NDC [-1; 1]
+        float ndcX = (float)(mousePos.X / Bounds.Width) * 2.0f - 1.0f;
+        float ndcY = 1.0f - (float)(mousePos.Y / Bounds.Height) * 2.0f; // Инвертируем Y
+
+        // Вычисляем мировую координату точки под курсором ДО масштабирования
+        float worldXBefore = ndcX / _scale + _centerX;
+        float worldYBefore = ndcY / _scale + _centerY;
+
+        // Применяем новый масштаб
+        _scale *= zoomFactor;
+
+        // Сдвигаем центр так, чтобы мировая точка под курсором осталась на том же месте экрана
+        _centerX = worldXBefore - ndcX / _scale;
+        _centerY = worldYBefore - ndcY / _scale;
+
+        RequestNextFrameRendering();
+    }
+
 
     private uint CompileShader(ShaderType type, string source)
     {
