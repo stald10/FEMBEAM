@@ -15,6 +15,7 @@ using System.Threading.Tasks;
 using Telma;
 using BeamFEM.Views;
 using static Microsoft.IO.RecyclableMemoryStreamManager;
+using Telma.Extensions;
 
 namespace BeamFEM.ViewModels;
 
@@ -102,10 +103,12 @@ public partial class MainViewModel : ReactiveObject
         _mesh = new Mesh2D();
         _resultPoint = null!;
 
+
         ViewGenerateGrid();
         ViewGenerateMesh();
 
-        MeshData = new MeshRenderData(_point, null, _index);
+
+        MeshData = new MeshRenderData(_point, null, _index, null, null);
     }
 
     public async Task ViewStartCalculate()
@@ -144,12 +147,15 @@ public partial class MainViewModel : ReactiveObject
                 );
         var solution = solver.Solve(problem, new ISolver.Params(1e-13, 10000));
         _resultPoint = new(_point.Count);
+        List<double> displacements = new List<double>(_mesh.VertexCount);
         for (int i = 0; i < _mesh.VertexCount; i++)
         {
             var point = _mesh[i];
             var analitic = u(point);
-            _resultPoint.Add(solution.TensorEvalute(point));
+            _resultPoint.Add(solution.TensorEvalute(point) + Point[i]);
+            displacements.Add(_resultPoint[i].Norm);
         }
-        MeshData = new MeshRenderData(_point, _resultPoint, _index);
+        //Заменить null на массив скаляров:
+        MeshData = new MeshRenderData(_point, _resultPoint, _index, displacements, solution.Sigma[0]);
     }
 }

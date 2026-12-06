@@ -14,7 +14,9 @@ namespace BeamFEM.Views;
 public record MeshRenderData(
     List<Vector2D> VerticesBase,
     List<Vector2D>? VerticesRes,
-    List<Telma.Vector3D> Indices
+    List<Telma.Vector3D> Indices,
+    List<double>? Displacements,
+    List<double>? Stresses
 );
 
 public class WindowOpenGL : OpenGlControlBase
@@ -33,6 +35,8 @@ public class WindowOpenGL : OpenGlControlBase
     private float _centerX = 0;
     private float _centerY = 0;
     private float _scale   = 1;
+    private float _minDisp, _maxDisp;
+    private float _minStress, _maxStress;
 
     public static readonly StyledProperty<MeshRenderData?> MeshDataProperty =
         AvaloniaProperty.Register<WindowOpenGL, MeshRenderData?>(nameof(MeshData));
@@ -42,7 +46,16 @@ public class WindowOpenGL : OpenGlControlBase
         set => SetValue(MeshDataProperty, value);
     }
 
-    private const string VertexShaderSource = """
+    public static readonly StyledProperty<int> ColorModeProperty =
+        AvaloniaProperty.Register<WindowOpenGL, int>(nameof(ColorMode), defaultValue: 0);
+
+    public int ColorMode
+    {
+        get => GetValue(ColorModeProperty);
+        set => SetValue(ColorModeProperty, value);
+    }
+
+    private const string VertexShaderSourceBase = """
         #version 330 core
         layout (location = 0) in vec2 aPos;
         
@@ -63,12 +76,59 @@ public class WindowOpenGL : OpenGlControlBase
             FragColor = vec4(0.6f, 0.6f, 0.6f, 1.0f);
         }
         """;
-    private const string FragmentShaderSourceResult = """
+    private const string VertexShaderSourceResult = """
         #version 330 core
-        out vec4 FragColor;
+        layout (location = 0) in vec2 aPos;
+        layout (location = 1) in float aDisp;
+        layout (location = 2) in float aStress;
+
+        uniform vec2 uCenter;
+        uniform float uScale;
+
+        out float vDisp;
+        out float vStress;
+
         void main()
         {
-            FragColor = vec4(0.2f, 0.6f, 1.0f, 0.5f);
+            vec2 normalizedPos = (aPos - uCenter) * uScale;
+            gl_Position = vec4(normalizedPos, 0.0, 1.0);
+            vDisp = aDisp;
+            vStress = aStress;
+        }
+        """;
+    private const string FragmentShaderSourceResult = """
+        #version 330 core
+        in float vDisp;
+        in float vStress;
+
+        uniform int uMode;
+        uniform float uMinDisp;
+        uniform float uMaxDisp;
+        uniform float uMinStress;
+        uniform float uMaxStress;
+
+        out vec4 FragColor;
+
+        // цвета: Синий -> Голубой -> Зеленый -> Желтый -> Красный
+        vec3 jetColorMap(float t)
+        {
+            t = clamp(t, 0.0, 1.0);
+            float r = clamp(1.5 - abs(4.0 * t - 3.0), 0.0, 1.0);
+            float g = clamp(1.5 - abs(4.0 * t - 2.0), 0.0, 1.0);
+            float b = clamp(1.5 - abs(4.0 * t - 1.0), 0.0, 1.0);
+            return vec3(r, g, b);
+        }
+
+        void main()
+        {
+            float val = (uMode == 0) ? vDisp : vStress;
+            float minV = (uMode == 0) ? uMinDisp : uMinStress;
+            float maxV = (uMode == 0) ? uMaxDisp : uMaxStress;
+
+            float range = maxV - minV;
+            float t = (range > 1e-12) ? (val - minV) / range : 0.0;
+
+            FragColor = vec4(jetColorMap(t), 0.85);
         }
         """;
 
@@ -78,8 +138,12 @@ public class WindowOpenGL : OpenGlControlBase
         {
             if (e.NewValue is MeshRenderData data)
             {
-                control.UpdateDateMesh(data.VerticesBase, data.VerticesRes, data.Indices);
+                control.UpdateDateMesh(data.VerticesBase, data.VerticesRes, data.Indices, data.Displacements, data.Stresses);
             }
+        });
+        ColorModeProperty.Changed.AddClassHandler<WindowOpenGL>((control, _) =>
+        {
+            control.RequestNextFrameRendering();
         });
     }
 
@@ -98,11 +162,17 @@ public class WindowOpenGL : OpenGlControlBase
         return shader;
     }
 
-    public void UpdateDateMesh(List<Vector2D> verticesBase, List<Vector2D>? verticesRes, List<Telma.Vector3D> indices)
+    public void UpdateDateMesh(
+        List<Vector2D> verticesBase, 
+        List<Vector2D>? verticesRes, 
+        List<Telma.Vector3D> indices, 
+        List<double>? Displacements, 
+        List<double>? Stresses
+        )
     {
         if (verticesBase == null || indices == null || indices.Count == 0) return;
 
-        _pendingData = new MeshRenderData(verticesBase, verticesRes, indices);
+        _pendingData = new MeshRenderData(verticesBase, verticesRes, indices, Displacements, Stresses);
         _needsMeshUpdate = true;
         _indexCount = 3 * (uint)indices.Count;
 
@@ -182,21 +252,44 @@ public class WindowOpenGL : OpenGlControlBase
         _gl.BindBuffer(BufferTargetARB.ElementArrayBuffer, _ebo);
         _gl.VertexAttribPointer(0, 2, VertexAttribPointerType.Float, false, 2 * sizeof(float), 0);
         _gl.EnableVertexAttribArray(0);
-
+        
         if (data.VerticesRes != null && data.VerticesRes.Count == data.VerticesBase.Count)
         {
+            float[] resData = new float[data.VerticesRes!.Count * 4];
+            _minDisp = float.MaxValue; _maxDisp = float.MinValue;
+            _minStress = float.MaxValue; _maxStress = float.MinValue;
+
             for (int i = 0; i < data.VerticesRes.Count; ++i)
             {
-                points[2 * i] = (float)data.VerticesRes[i].X;
-                points[2 * i + 1] = (float)data.VerticesRes[i].Y;
+                float d = (data.Displacements != null && i < data.Displacements.Count) ? (float)data.Displacements[i] : 0f;
+                float s = (data.Stresses != null && i < data.Stresses.Count) ? (float)data.Stresses[i] : 0f;
+
+                if (d < _minDisp) _minDisp = d;
+                if (d > _maxDisp) _maxDisp = d;
+                if (s < _minStress) _minStress = s;
+                if (s > _maxStress) _maxStress = s;
+
+                resData[4 * i] = (float)data.VerticesRes[i].X;
+                resData[4 * i + 1] = (float)data.VerticesRes[i].Y;
+                resData[4 * i + 2] = d;
+                resData[4 * i + 3] = s;
             }
 
             _gl.BindVertexArray(_vao2);
             _gl.BindBuffer(BufferTargetARB.ArrayBuffer, _vbo2);
-            _gl.BufferData<float>(BufferTargetARB.ArrayBuffer, points, BufferUsageARB.StaticDraw);
+            _gl.BufferData<float>(BufferTargetARB.ArrayBuffer, resData, BufferUsageARB.StaticDraw);
             _gl.BindBuffer(BufferTargetARB.ElementArrayBuffer, _ebo);
-            _gl.VertexAttribPointer(0, 2, VertexAttribPointerType.Float, false, 2 * sizeof(float), 0);
+
+            uint stride = 4 * sizeof(float);
+            // location 0:
+            _gl.VertexAttribPointer(0, 2, VertexAttribPointerType.Float, false, stride, 0);
             _gl.EnableVertexAttribArray(0);
+            // location 1:
+            _gl.VertexAttribPointer(1, 1, VertexAttribPointerType.Float, false, stride, 2 * sizeof(float));
+            _gl.EnableVertexAttribArray(1);
+            // location 2:
+            _gl.VertexAttribPointer(2, 1, VertexAttribPointerType.Float, false, stride, 3 * sizeof(float));
+            _gl.EnableVertexAttribArray(2);
 
             _hasResultMesh = true;
         }
@@ -209,69 +302,6 @@ public class WindowOpenGL : OpenGlControlBase
         _gl.BindBuffer(BufferTargetARB.ArrayBuffer, 0);
     }
 
-    //public void UpdateDateMesh(List<Telma.Vector2D> verticesBase, List<Telma.Vector2D> verticesRes, List<Telma.Vector3D> indices)
-    //{
-    //    if (_gl == null)
-    //    {
-    //        _pendingData = new MeshRenderData(verticesBase, verticesRes, indices);
-    //        return;
-    //    }
-
-    //    if (verticesBase == null || indices == null || indices.Count == 0) return;
-
-    //    uint[] elementIndices = new uint[indices.Count * 3];
-    //    for (int i = 0; i < indices.Count; ++i)
-    //    {
-    //        elementIndices[3 * i]     = (uint)indices[i].X;
-    //        elementIndices[3 * i + 1] = (uint)indices[i].Y;
-    //        elementIndices[3 * i + 2] = (uint)indices[i].Z;
-    //    }
-    //    _indexCount = (uint)elementIndices.Length;
-
-    //    _gl.BindBuffer(BufferTargetARB.ElementArrayBuffer, _ebo);
-    //    _gl.BufferData<uint>(BufferTargetARB.ElementArrayBuffer, elementIndices, BufferUsageARB.StaticDraw);
-
-    //    float[] points = new float[verticesBase.Count * 2];
-
-    //    for (int i = 0; i < verticesBase.Count; ++i) {
-    //        points[2 * i]     = (float)verticesBase[i].X;
-    //        points[2 * i + 1] = (float)verticesBase[i].Y;
-    //    }
-
-    //    _gl.BindVertexArray(_vao1);
-    //    _gl.BindBuffer(BufferTargetARB.ArrayBuffer, _vbo1);
-    //    _gl.BufferData<float>(BufferTargetARB.ArrayBuffer, points, BufferUsageARB.StaticDraw);
-    //    _gl.BindBuffer(BufferTargetARB.ElementArrayBuffer, _ebo);
-    //    _gl.VertexAttribPointer(0, 2, VertexAttribPointerType.Float, false, 2 * sizeof(float), 0);
-    //    _gl.EnableVertexAttribArray(0);
-
-    //    if (verticesRes != null && verticesRes.Count == verticesBase.Count)
-    //    {
-    //        for (int i = 0; i < verticesRes.Count; ++i)
-    //        {
-    //            points[2 * i] = (float)verticesRes[i].X;
-    //            points[2 * i + 1] = (float)verticesRes[i].Y;
-    //        }
-
-    //        _gl.BindVertexArray(_vao2);
-    //        _gl.BindBuffer(BufferTargetARB.ArrayBuffer, _vbo2);
-    //        _gl.BufferData<float>(BufferTargetARB.ArrayBuffer, points, BufferUsageARB.StaticDraw);
-    //        _gl.BindBuffer(BufferTargetARB.ElementArrayBuffer, _ebo);
-    //        _gl.VertexAttribPointer(0, 2, VertexAttribPointerType.Float, false, 2 * sizeof(float), 0);
-    //        _gl.EnableVertexAttribArray(0);
-    //        _hasResultMesh = true;
-    //    }
-    //    else
-    //    {
-    //        _hasResultMesh = false;
-    //    }
-
-    //    _gl.BindVertexArray(0);
-    //    _gl.BindBuffer(BufferTargetARB.ArrayBuffer, 0);
-
-    //    RequestNextFrameRendering();
-    //}
-
     protected override void OnOpenGlInit(GlInterface glInterface)
     {
         base.OnOpenGlInit(glInterface);
@@ -279,23 +309,25 @@ public class WindowOpenGL : OpenGlControlBase
         _gl = GL.GetApi(glInterface.GetProcAddress);
         _gl.ClearColor(1.0f, 1.0f, 1.0f, 1.0f);
 
-        uint vertexShader = CompileShader(ShaderType.VertexShader, VertexShaderSource);
-        uint fragShaderBase = CompileShader(ShaderType.FragmentShader, FragmentShaderSourceBase);
-        uint fragShaderResult = CompileShader(ShaderType.FragmentShader, FragmentShaderSourceResult);
+        uint vertexShaderBase   = CompileShader(ShaderType.VertexShader, VertexShaderSourceBase);
+        uint fragShaderBase     = CompileShader(ShaderType.FragmentShader, FragmentShaderSourceBase);
+        uint vertexShaderResult = CompileShader(ShaderType.VertexShader, VertexShaderSourceResult);
+        uint fragShaderResult   = CompileShader(ShaderType.FragmentShader, FragmentShaderSourceResult);
 
         _shaderProgramBase = _gl.CreateProgram();
-        _gl.AttachShader(_shaderProgramBase, vertexShader);
+        _gl.AttachShader(_shaderProgramBase, vertexShaderBase);
         _gl.AttachShader(_shaderProgramBase, fragShaderBase);
         _gl.LinkProgram(_shaderProgramBase);
 
         
         _shaderProgramResult = _gl.CreateProgram();
-        _gl.AttachShader(_shaderProgramResult, vertexShader);
+        _gl.AttachShader(_shaderProgramResult, vertexShaderResult);
         _gl.AttachShader(_shaderProgramResult, fragShaderResult);
         _gl.LinkProgram(_shaderProgramResult);
 
-        _gl.DeleteShader(vertexShader);
+        _gl.DeleteShader(vertexShaderBase);
         _gl.DeleteShader(fragShaderBase);
+        _gl.DeleteShader(vertexShaderResult);
         _gl.DeleteShader(fragShaderResult);
 
         _vao1 = _gl.GenVertexArray();
@@ -309,7 +341,7 @@ public class WindowOpenGL : OpenGlControlBase
 
         if (_pendingData != null)
         {
-            UpdateDateMesh(_pendingData.VerticesBase, _pendingData.VerticesRes, _pendingData.Indices);
+            UpdateDateMesh(_pendingData.VerticesBase, _pendingData.VerticesRes, _pendingData.Indices, _pendingData.Displacements, _pendingData.Stresses);
             _pendingData = null;
         }
     }
@@ -334,6 +366,13 @@ public class WindowOpenGL : OpenGlControlBase
             _gl.PolygonMode(TriangleFace.FrontAndBack, PolygonMode.Fill);
             _gl.UseProgram(_shaderProgramResult);
             ApplyTransformUniforms(_shaderProgramResult);
+
+            _gl.Uniform1(_gl.GetUniformLocation(_shaderProgramResult, "uMode"), ColorMode);
+            _gl.Uniform1(_gl.GetUniformLocation(_shaderProgramResult, "uMinDisp"), _minDisp);
+            _gl.Uniform1(_gl.GetUniformLocation(_shaderProgramResult, "uMaxDisp"), _maxDisp);
+            _gl.Uniform1(_gl.GetUniformLocation(_shaderProgramResult, "uMinStress"), _minStress);
+            _gl.Uniform1(_gl.GetUniformLocation(_shaderProgramResult, "uMaxStress"), _maxStress);
+
             _gl.BindVertexArray(_vao2);
             _gl.DrawElements(PrimitiveType.Triangles, _indexCount, DrawElementsType.UnsignedInt, ReadOnlySpan<uint>.Empty);
         }

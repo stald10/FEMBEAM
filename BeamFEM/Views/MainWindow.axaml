@@ -15,7 +15,9 @@
     <Grid ColumnDefinitions="*, 200">
         <views:WindowOpenGL Grid.Column="0" 
                     Margin="10" 
-                    MeshData="{Binding MeshData}" />
+                    MeshData="{Binding MeshData}" 
+                    ColorMode="{Binding #ModeSelector.SelectedIndex}"
+                    />
         <StackPanel Grid.Column="1" Margin="10" Spacing="5">
             <Grid RowDefinitions="*,*,*">
                 <StackPanel Grid.Row="0" Margin="0" Spacing="5">
@@ -75,6 +77,11 @@
                                 <TextBox Text="{Binding Dirichlet}" PlaceholderText="Enter first condition"/>
                                 <TextBlock TextAlignment="Center" Text="Right part" />
                                 <TextBox Text="{Binding RightPart}" PlaceholderText="Enter right part"/>
+                                <TextBlock Text="Режим заливки:" Margin="0,10,0,0"/>
+                                <ComboBox Name="ModeSelector" SelectedIndex="0" HorizontalAlignment="Stretch">
+                                    <ComboBoxItem Content="Перемещения (|u|)"/>
+                                    <ComboBoxItem Content="Напряжения (|σ|)"/>
+                                </ComboBox>
                             </StackPanel>
                         </Grid>
                 <StackPanel Grid.Row="2" Margin="0,10,0,10" Spacing="0" >
