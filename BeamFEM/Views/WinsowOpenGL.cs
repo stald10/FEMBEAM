@@ -1,7 +1,9 @@
 ﻿using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.OpenGL;
 using Avalonia.OpenGL.Controls;
-using Avalonia.Input;
 using Avalonia.Rendering;
 using BeamFEM.ViewModels;
 using Silk.NET.OpenGL;
@@ -26,6 +28,8 @@ public class WindowOpenGL : OpenGlControlBase, ICustomHitTest
     private GL? _gl;
     private uint _shaderProgramBase;
     private uint _shaderProgramResult;
+    private uint _shaderProgramGrid;
+    private uint _gridVao;
     private uint _vao1, _vao2;
     private uint _vbo1, _vbo2;
     private uint _ebo;
@@ -53,6 +57,14 @@ public class WindowOpenGL : OpenGlControlBase, ICustomHitTest
 
     public static readonly StyledProperty<int> ColorModeProperty =
         AvaloniaProperty.Register<WindowOpenGL, int>(nameof(ColorMode), defaultValue: 0);
+    public static readonly StyledProperty<string> CursorCoordsProperty =
+        AvaloniaProperty.Register<WindowOpenGL, string>(nameof(CursorCoords), defaultValue: "X: 0.000, Y: 0.000");
+
+    public string CursorCoords
+    {
+        get => GetValue(CursorCoordsProperty);
+        set => SetValue(CursorCoordsProperty, value);
+    }
 
     public int ColorMode
     {
@@ -60,6 +72,73 @@ public class WindowOpenGL : OpenGlControlBase, ICustomHitTest
         set => SetValue(ColorModeProperty, value);
     }
 
+    public static readonly StyledProperty<Canvas?> LabelsCanvasProperty =
+        AvaloniaProperty.Register<WindowOpenGL, Canvas?>(nameof(LabelsCanvas));
+
+    public Canvas? LabelsCanvas
+    {
+        get => GetValue(LabelsCanvasProperty);
+        set => SetValue(LabelsCanvasProperty, value);
+    }
+
+    private void UpdateAxisLabels(float gridStep)
+    {
+        if (LabelsCanvas == null || Bounds.Width <= 0 || Bounds.Height <= 0) return;
+
+        LabelsCanvas.Children.Clear();
+
+        double width = Bounds.Width;
+        double height = Bounds.Height;
+
+        float minWorldX = -1.0f / _scale + _centerX;
+        float maxWorldX = 1.0f / _scale + _centerX;
+        float minWorldY = -1.0f / _scale + _centerY;
+        float maxWorldY = 1.0f / _scale + _centerY;
+
+        float firstX = MathF.Floor(minWorldX / gridStep) * gridStep;
+        for (float x = firstX; x <= maxWorldX; x += gridStep)
+        {
+            float ndcX = (x - _centerX) * _scale;
+            double screenX = (ndcX + 1.0) * 0.5 * width;
+
+            if (screenX < 35 || screenX > width - 25) continue;
+
+            var label = CreateAxisLabel(x);
+            Canvas.SetLeft(label, screenX + 3);
+            Canvas.SetTop(label, height - 20);
+            LabelsCanvas.Children.Add(label);
+        }
+
+        float firstY = MathF.Floor(minWorldY / gridStep) * gridStep;
+        for (float y = firstY; y <= maxWorldY; y += gridStep)
+        {
+            float ndcY = (y - _centerY) * _scale;
+            double screenY = (1.0 - ndcY) * 0.5 * height;
+
+            if (screenY < 10 || screenY > height - 30) continue;
+
+            var label = CreateAxisLabel(y);
+            Canvas.SetLeft(label, 5);
+            Canvas.SetTop(label, screenY - 14);
+            LabelsCanvas.Children.Add(label);
+        }
+    }
+
+    private static TextBlock CreateAxisLabel(float value)
+    {
+        if (MathF.Abs(value) < 1e-6f) value = 0f;
+
+        return new TextBlock
+        {
+            Text = value.ToString("G4"),
+            FontSize = 11,
+            Foreground = new SolidColorBrush(Color.FromRgb(80, 80, 80)),
+            Background = new SolidColorBrush(Color.FromArgb(180, 255, 255, 255)),
+            Padding = new Thickness(2, 0)
+        };
+    }
+
+    #region Shaders
     private const string VertexShaderSourceBase = """
         #version 330 core
         layout (location = 0) in vec2 aPos;
@@ -78,7 +157,7 @@ public class WindowOpenGL : OpenGlControlBase, ICustomHitTest
         out vec4 FragColor;
         void main()
         {
-            FragColor = vec4(0.6f, 0.6f, 0.6f, 1.0f);
+            FragColor = vec4(0.6f, 0.6f, 0.6f, 0.4f);
         }
         """;
     private const string VertexShaderSourceResult = """
@@ -137,6 +216,50 @@ public class WindowOpenGL : OpenGlControlBase, ICustomHitTest
         }
         """;
 
+    private const string VertexShaderSourceGrid = """
+        #version 330 core
+        out vec2 vWorldPos;
+
+        uniform vec2 uCenter;
+        uniform float uScale;
+
+        void main()
+        {
+            vec2 pos = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2) - 1.0;
+            gl_Position = vec4(pos, 0.0, 1.0);
+            
+            vWorldPos = pos / uScale + uCenter;
+        }
+        """;
+
+    private const string FragmentShaderSourceGrid = """
+        #version 330 core
+        in vec2 vWorldPos;
+        out vec4 FragColor;
+
+        uniform float uGridStep;
+
+        void main()
+        {
+            vec2 coord = vWorldPos / uGridStep;
+            vec2 grid = abs(fract(coord - 0.5) - 0.5) / fwidth(coord);
+            float line = min(grid.x, grid.y);
+            float alpha = 1.0 - min(line, 1.0);
+
+            vec2 axis = abs(vWorldPos) / fwidth(vWorldPos);
+            float axisLine = min(axis.x, axis.y);
+            float axisAlpha = 1.0 - min(axisLine, 1.0);
+
+            if (axisAlpha > 0.1)
+                FragColor = vec4(0.3, 0.3, 0.3, axisAlpha * 0.8);
+            else if (alpha > 0.05)
+                FragColor = vec4(0.8, 0.8, 0.8, alpha * 0.6);
+            else
+                discard;
+        }
+        """;
+    #endregion
+
     static WindowOpenGL()
     {
         MeshDataProperty.Changed.AddClassHandler<WindowOpenGL>((control, e) =>
@@ -158,44 +281,48 @@ public class WindowOpenGL : OpenGlControlBase, ICustomHitTest
 
     public bool HitTest(Point point) => Bounds.Contains(point);
 
-    // 1. Нажатие кнопки мыши — начинаем перетаскивание
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
         var point = e.GetCurrentPoint(this);
 
-        // Реагируем на левую или среднюю (колесико) кнопку мыши
         if (point.Properties.IsLeftButtonPressed || point.Properties.IsMiddleButtonPressed)
         {
             _isDragging = true;
             _lastMousePosition = point.Position;
-            e.Pointer.Capture(this); // Захватываем мышь, чтобы не терять её при выходе за край окна
+            e.Pointer.Capture(this);
         }
     }
 
-    // 2. Движение мыши — сдвигаем центр камеры (_centerX, _centerY)
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
+
+        var pos = e.GetPosition(this);
+        if (Bounds.Width > 0 && Bounds.Height > 0)
+        {
+            float ndcX = (float)(pos.X / Bounds.Width) * 2.0f - 1.0f;
+            float ndcY = 1.0f - (float)(pos.Y / Bounds.Height) * 2.0f;
+            float worldX = ndcX / _scale + _centerX;
+            float worldY = ndcY / _scale + _centerY;
+            CursorCoords = $"X: {worldX:F3}  |  Y: {worldY:F3}";
+        }
+
         if (!_isDragging || Bounds.Width <= 0 || Bounds.Height <= 0) return;
 
         var currentPos = e.GetPosition(this);
         var delta = currentPos - _lastMousePosition;
         _lastMousePosition = currentPos;
 
-        // Переводим смещение в пикселях в нормализованные координаты OpenGL (ширина/высота экрана = 2.0 единицы)
-        // Делим на _scale, чтобы скорость движения не зависела от приближения
         float dx = (float)(delta.X / Bounds.Width) * 2.0f / _scale;
         float dy = (float)(delta.Y / Bounds.Height) * 2.0f / _scale;
 
-        // Вычитаем dx (тянем сцену за курсором), а dy прибавляем (так как в Avalonia ось Y направлена вниз, а в OpenGL — вверх)
         _centerX -= dx;
         _centerY += dy;
 
         RequestNextFrameRendering();
     }
 
-    // 3. Отпускание кнопки мыши — завершаем перетаскивание
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
@@ -206,30 +333,23 @@ public class WindowOpenGL : OpenGlControlBase, ICustomHitTest
         }
     }
 
-    // 4. Вращение колесика — приближаем или отдаляем (_scale)
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
     {
         base.OnPointerWheelChanged(e);
         if (Bounds.Width <= 0 || Bounds.Height <= 0) return;
 
-        // Коэффициент зума (1.15 на один щелчок колесика)
         float zoomFactor = e.Delta.Y > 0 ? 1.15f : (1.0f / 1.15f);
 
-        // --- ЗУМ В ТОЧКУ КУРСОРА (чтобы приближалось именно то место, куда указывает мышь) ---
         var mousePos = e.GetPosition(this);
 
-        // Переводим позицию курсора из пикселей в координаты NDC [-1; 1]
         float ndcX = (float)(mousePos.X / Bounds.Width) * 2.0f - 1.0f;
-        float ndcY = 1.0f - (float)(mousePos.Y / Bounds.Height) * 2.0f; // Инвертируем Y
+        float ndcY = 1.0f - (float)(mousePos.Y / Bounds.Height) * 2.0f;
 
-        // Вычисляем мировую координату точки под курсором ДО масштабирования
         float worldXBefore = ndcX / _scale + _centerX;
         float worldYBefore = ndcY / _scale + _centerY;
 
-        // Применяем новый масштаб
         _scale *= zoomFactor;
 
-        // Сдвигаем центр так, чтобы мировая точка под курсором осталась на том же месте экрана
         _centerX = worldXBefore - ndcX / _scale;
         _centerY = worldYBefore - ndcY / _scale;
 
@@ -403,12 +523,21 @@ public class WindowOpenGL : OpenGlControlBase, ICustomHitTest
         uint fragShaderBase     = CompileShader(ShaderType.FragmentShader, FragmentShaderSourceBase);
         uint vertexShaderResult = CompileShader(ShaderType.VertexShader, VertexShaderSourceResult);
         uint fragShaderResult   = CompileShader(ShaderType.FragmentShader, FragmentShaderSourceResult);
+        uint vertGrid = CompileShader(ShaderType.VertexShader, VertexShaderSourceGrid);
+        uint fragGrid = CompileShader(ShaderType.FragmentShader, FragmentShaderSourceGrid);
+
+        _shaderProgramGrid = _gl.CreateProgram();
+        _gl.AttachShader(_shaderProgramGrid, vertGrid);
+        _gl.AttachShader(_shaderProgramGrid, fragGrid);
+        _gl.LinkProgram(_shaderProgramGrid);
+
+
+        _gridVao = _gl.GenVertexArray();
 
         _shaderProgramBase = _gl.CreateProgram();
         _gl.AttachShader(_shaderProgramBase, vertexShaderBase);
         _gl.AttachShader(_shaderProgramBase, fragShaderBase);
         _gl.LinkProgram(_shaderProgramBase);
-
         
         _shaderProgramResult = _gl.CreateProgram();
         _gl.AttachShader(_shaderProgramResult, vertexShaderResult);
@@ -419,6 +548,8 @@ public class WindowOpenGL : OpenGlControlBase, ICustomHitTest
         _gl.DeleteShader(fragShaderBase);
         _gl.DeleteShader(vertexShaderResult);
         _gl.DeleteShader(fragShaderResult);
+        _gl.DeleteShader(vertGrid);
+        _gl.DeleteShader(fragGrid);
 
         _vao1 = _gl.GenVertexArray();
         _vao2 = _gl.GenVertexArray();
@@ -449,7 +580,37 @@ public class WindowOpenGL : OpenGlControlBase, ICustomHitTest
         _gl.Viewport(0, 0, (uint)Bounds.Width, (uint)Bounds.Height);
         _gl.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
 
+        #region Grid
+        float rawStep = 0.25f / _scale;
+        float magnitude = MathF.Pow(10.0f, MathF.Floor(MathF.Log10(rawStep)));
+        float gridStep = magnitude;
+        if (rawStep / magnitude >= 5.0f) gridStep *= 5.0f;
+        else if (rawStep / magnitude >= 2.0f) gridStep *= 2.0f;
+
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => UpdateAxisLabels(gridStep));
+
+        _gl.PolygonMode(TriangleFace.FrontAndBack, PolygonMode.Fill);
+        _gl.UseProgram(_shaderProgramGrid);
+        ApplyTransformUniforms(_shaderProgramGrid);
+        _gl.Uniform1(_gl.GetUniformLocation(_shaderProgramGrid, "uGridStep"), gridStep);
+
+        _gl.BindVertexArray(_gridVao);
+        _gl.DrawArrays(PrimitiveType.TriangleStrip, 0, 4);
+        #endregion
+
         if (_indexCount == 0) return;
+
+
+
+        _gl.PolygonMode(TriangleFace.FrontAndBack, PolygonMode.Line);
+        _gl.UseProgram(_shaderProgramBase);
+        ApplyTransformUniforms(_shaderProgramBase);
+        _gl.BindVertexArray(_vao1);
+        _gl.DrawElements(PrimitiveType.Triangles, _indexCount, DrawElementsType.UnsignedInt, ReadOnlySpan<uint>.Empty);
+
+        _gl.PolygonMode(TriangleFace.FrontAndBack, PolygonMode.Fill);
+        _gl.BindVertexArray(0);
+
 
         if (_hasResultMesh)
         {
@@ -465,16 +626,12 @@ public class WindowOpenGL : OpenGlControlBase, ICustomHitTest
 
             _gl.BindVertexArray(_vao2);
             _gl.DrawElements(PrimitiveType.Triangles, _indexCount, DrawElementsType.UnsignedInt, ReadOnlySpan<uint>.Empty);
+
+            _gl.PolygonMode(TriangleFace.FrontAndBack, PolygonMode.Line);
+            _gl.UseProgram(_shaderProgramBase);
+            ApplyTransformUniforms(_shaderProgramBase);
+            _gl.DrawElements(PrimitiveType.Triangles, _indexCount, DrawElementsType.UnsignedInt, ReadOnlySpan<uint>.Empty);
         }
-
-        _gl.PolygonMode(TriangleFace.FrontAndBack, PolygonMode.Line);
-        _gl.UseProgram(_shaderProgramBase);
-        ApplyTransformUniforms(_shaderProgramBase);
-        _gl.BindVertexArray(_vao1);
-        _gl.DrawElements(PrimitiveType.Triangles, _indexCount, DrawElementsType.UnsignedInt, ReadOnlySpan<uint>.Empty);
-
-        _gl.PolygonMode(TriangleFace.FrontAndBack, PolygonMode.Fill);
-        _gl.BindVertexArray(0);
     }
 
     protected override void OnOpenGlDeinit(GlInterface glInterface)
@@ -487,6 +644,7 @@ public class WindowOpenGL : OpenGlControlBase, ICustomHitTest
             _gl.DeleteBuffer(_vbo2);
             _gl.DeleteProgram(_shaderProgramBase);
             _gl.DeleteProgram(_shaderProgramResult);
+            _gl.DeleteProgram(_shaderProgramGrid);
             _gl.DeleteBuffer(_ebo);
             _gl.Dispose();
         }

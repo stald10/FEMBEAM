@@ -13,11 +13,28 @@
 
 
     <Grid ColumnDefinitions="*, 200">
-        <views:WindowOpenGL Grid.Column="0" 
-                    Margin="10" 
-                    MeshData="{Binding MeshData}" 
-                    ColorMode="{Binding #ModeSelector.SelectedIndex}"
-                    />
+        <Grid Grid.Column="0" Margin="10">
+        <views:WindowOpenGL Name="GlControl"
+                            LabelsCanvas="{Binding #AxisLabelsCanvas}"
+                            MeshData="{Binding MeshData}" 
+                            ColorMode="{Binding #ModeSelector.SelectedIndex}"
+                            />
+            <Canvas Name="AxisLabelsCanvas" IsHitTestVisible="False" ClipToBounds="True"/>
+            <Border Background="#E6FFFFFF"
+                    BorderBrush="#CCCCCC"
+                    BorderThickness="1"
+                    CornerRadius="4"
+                    Padding="8,4"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Top"
+                    Margin="15"
+                    IsHitTestVisible="False">
+                <TextBlock Text="{Binding #GlControl.CursorCoords}"
+                           Foreground="#222222"
+                           FontFamily="Consolas, Monospace"
+                           FontSize="12"/>
+            </Border>
+        </Grid>
         <StackPanel Grid.Column="1" Margin="10" Spacing="5">
             <Grid RowDefinitions="*,*,*">
                 <StackPanel Grid.Row="0" Margin="0" Spacing="5">

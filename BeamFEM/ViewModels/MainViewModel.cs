@@ -146,14 +146,14 @@ public partial class MainViewModel : ReactiveObject
                 new PardisoSolver()
                 );
         var solution = solver.Solve(problem, new ISolver.Params(1e-13, 10000));
-        _resultPoint = new(_point.Count);
+        _resultPoint = new(_point!.Count);
         List<double> displacements = new List<double>(_mesh.VertexCount);
         for (int i = 0; i < _mesh.VertexCount; i++)
         {
             var point = _mesh[i];
-            var analitic = u(point);
-            _resultPoint.Add(solution.TensorEvalute(point) + Point[i]);
-            displacements.Add(_resultPoint[i].Norm);
+            Vector2D displacement = solution.TensorEvalute(point);
+            _resultPoint.Add(displacement + Point[i]);
+            displacements.Add(displacement.Norm);
         }
         MeshData = new MeshRenderData(_point, _resultPoint, _index, displacements, solution.Sigma[0]);
     }
