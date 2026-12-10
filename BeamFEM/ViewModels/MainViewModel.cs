@@ -155,6 +155,6 @@ public partial class MainViewModel : ReactiveObject
             _resultPoint.Add(displacement + Point[i]);
             displacements.Add(displacement.Norm);
         }
-        MeshData = new MeshRenderData(_point, _resultPoint, _index, displacements, solution.Sigma[0]);
+        MeshData = new MeshRenderData(_point, _resultPoint, _index, displacements, StressProjector.Project(solution.Sigma[2], _index, _mesh.VertexCount));
     }
 }
