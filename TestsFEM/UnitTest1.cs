@@ -3437,7 +3437,7 @@ namespace TestsFEM
         [Fact]
         public void Test2() 
         {
-            var System = SystemInput.GeneralParametr(LocalPath.GetLocalPathOmniSS());
+            var System = SystemInput.GeneralParametr(LocalPath.GetLocalPath2());
 
             string gridS = System.grid.ToString();
             double ES = System.E;
