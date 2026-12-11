@@ -1,8 +1,186 @@
 {
-    "Lx": 10,
-    "Ly": 1,
-    "Nx": 11,
-    "Ny": 3,
-    "E": 1e5,
-    "poisson": 0.3 
+  "E": 200000,
+  "poisson": 0.3,
+  "Lx": 6.0,
+  "Ly": 6.0,
+  "Nx": 12,
+  "Ny": 12,
+  "geometry": {
+    "minAngle": 30,
+    "maxArea": 0.06,
+    "maxSegmentLength": 0.25,
+    "conformingDelaunay": true,
+    "outerContour": [
+      {
+        "x": 4.0,
+        "y": 0.0,
+        "boundary": 3
+      },
+      {
+        "x": 6.0,
+        "y": 0.0,
+        "boundary": 3
+      },
+      {
+        "x": 6.0,
+        "y": 2.0,
+        "boundary": 3
+      },
+      {
+        "x": 8.0,
+        "y": 2.0,
+        "boundary": 2
+      },
+      {
+        "x": 8.0,
+        "y": 4.0,
+        "boundary": 3
+      },
+      {
+        "x": 6.0,
+        "y": 4.0,
+        "boundary": 3
+      },
+      {
+        "x": 6.0,
+        "y": 6.0,
+        "boundary": 3
+      },
+      {
+        "x": 4.0,
+        "y": 6.0,
+        "boundary": 3
+      },
+      {
+        "x": 4.0,
+        "y": 4.0,
+        "boundary": 3
+      },
+      {
+        "x": 2.0,
+        "y": 4.0,
+        "boundary": 3
+      },
+      {
+        "x": 2.0,
+        "y": 2.0,
+        "boundary": 3
+      },
+      {
+        "x": 4.0,
+        "y": 2.0,
+        "boundary": 3
+      }
+    ],
+    "holes": [
+      {
+        "pointInside": {
+          "x": 5.0,
+          "y": 3.0
+        },
+        "vertices": [
+          {
+            "x": 4.9,
+            "y": 2.9,
+            "boundary": 1
+          },
+          {
+            "x": 4.9,
+            "y": 3.1,
+            "boundary": 1
+          },
+          {
+            "x": 5.1,
+            "y": 3.1,
+            "boundary": 1
+          },
+          {
+            "x": 5.1,
+            "y": 2.9,
+            "boundary": 1
+          }
+        ]
+      }
+    ],
+    "internalLines": [
+      {
+        "x1": 4.0,
+        "y1": 2.0,
+        "x2": 6.0,
+        "y2": 2.0
+      },
+      {
+        "x1": 6.0,
+        "y1": 2.0,
+        "x2": 6.0,
+        "y2": 4.0
+      },
+      {
+        "x1": 6.0,
+        "y1": 4.0,
+        "x2": 4.0,
+        "y2": 4.0
+      },
+      {
+        "x1": 4.0,
+        "y1": 4.0,
+        "x2": 4.0,
+        "y2": 2.0
+      }
+    ],
+    "regions": [
+      {
+        "regionId": 0,
+        "name": "Центральный корпус",
+        "x": 5.0,
+        "y": 2.3,
+        "materialId": 0
+      },
+      {
+        "regionId": 1,
+        "name": "Нижняя лопасть",
+        "x": 5.0,
+        "y": 1.0,
+        "materialId": 0
+      },
+      {
+        "regionId": 2,
+        "name": "Правая лопасть",
+        "x": 7.0,
+        "y": 3.0,
+        "materialId": 1
+      },
+      {
+        "regionId": 3,
+        "name": "Верхняя лопасть",
+        "x": 5.0,
+        "y": 5.0,
+        "materialId": 0
+      },
+      {
+        "regionId": 4,
+        "name": "Левая лопасть",
+        "x": 3.0,
+        "y": 3.0,
+        "materialId": 0
+      }
+    ],
+    "boundaryAssignments": [
+      {
+        "id": 1,
+        "edgeName": "Отверстие",
+        "conditionId": 0
+      },
+      {
+        "id": 2,
+        "edgeName": "Правая лопасть",
+        "conditionId": 1
+      },
+      {
+        "id": 3,
+        "edgeName": "Контур креста",
+        "conditionId": 2
+      }
+    ]
+  }
 }

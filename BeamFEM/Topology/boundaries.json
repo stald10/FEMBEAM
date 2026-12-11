@@ -1,0 +1,22 @@
+{
+  "items": [
+    {
+      "id": 0,
+      "name": "Жёсткая заделка",
+      "type": "Dirichlet",
+      "expression": "0, 0"
+    },
+    {
+      "id": 1,
+      "name": "Сила вверх 1500",
+      "type": "Neumann",
+      "expression": "0, 1500"
+    },
+    {
+      "id": 2,
+      "name": "Свободный край",
+      "type": "Neumann",
+      "expression": "0, 0"
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 ﻿<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:BeamFEM.ViewModels"
+        xmlns:top="using:BeamFEM.Topology"
         x:DataType="vm:MainViewModel"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -12,13 +13,14 @@
         Title="BeamFEM">
 
 
-    <Grid ColumnDefinitions="*, 200">
+    <Grid ColumnDefinitions="*, 300">
+
         <Grid Grid.Column="0" Margin="10">
-        <views:WindowOpenGL Name="GlControl"
-                            LabelsCanvas="{Binding #AxisLabelsCanvas}"
-                            MeshData="{Binding MeshData}" 
-                            ColorMode="{Binding #ModeSelector.SelectedIndex}"
-                            />
+            <views:WindowOpenGL Name="GlControl"
+                                LabelsCanvas="{Binding #AxisLabelsCanvas}"
+                                MeshData="{Binding MeshData}"
+                                ColorMode="{Binding #ModeSelector.SelectedIndex}"
+                                />
             <Canvas Name="AxisLabelsCanvas" IsHitTestVisible="False" ClipToBounds="True"/>
             <Border Background="#E6FFFFFF"
                     BorderBrush="#CCCCCC"
@@ -35,90 +37,137 @@
                            FontSize="12"/>
             </Border>
         </Grid>
-        <StackPanel Grid.Column="1" Margin="10" Spacing="5">
-            <Grid RowDefinitions="*,*,*">
-                <StackPanel Grid.Row="0" Margin="0" Spacing="5">
-                    <TextBlock Text="Генератор"
-                               FontSize="14"
-                               FontWeight="Bold"
-                               HorizontalAlignment="Center"
-                               Margin="0,0,0,5"/>
-                    <Grid ColumnDefinitions="25,*" Margin="0">
-                        <Grid Grid.Column="0" Margin="0,0,0,0">
-                            <StackPanel Spacing="19" Margin="0,9,0,0">
-                                <TextBlock TextAlignment="Left" Text="Lx" />
-                                <TextBlock TextAlignment="Left" Text="Ly" />
-                                <TextBlock TextAlignment="Left" Text="Nx" />
-                                <TextBlock TextAlignment="Left" Text="Ny" />
-                                <TextBlock TextAlignment="Left" Text="E" />
-                                <TextBlock TextAlignment="Left" Text="ν" />
-                                <TextBlock TextAlignment="Left" Text="h" />
-                            </StackPanel>
-                        </Grid>
-                        <Grid Grid.Column="2" Margin="0">
-                            <StackPanel Spacing="5">
-                                <NumericUpDown ShowButtonSpinner="False"
-                                               PlaceholderText="Enter num"
-                                               Value="{Binding TopologyStructer.Lx}"
-                                               Minimum="0"/>
-                                <NumericUpDown ShowButtonSpinner="False"
-                                               PlaceholderText="Enter num"
-                                               Value="{Binding TopologyStructer.Ly}"
-                                               Minimum="0"/>
-                                <NumericUpDown ShowButtonSpinner="False"
-                                               PlaceholderText="Enter num"
-                                               Value="{Binding TopologyStructer.Nx}"
-                                               FormatString="0"
-                                               Minimum="1"/>
-                                <NumericUpDown ShowButtonSpinner="False"
-                                               PlaceholderText="Enter num"
-                                               Value="{Binding TopologyStructer.Ny}"
-                                               FormatString="0"
-                                               Minimum="1"/>
-                                <NumericUpDown ShowButtonSpinner="False"
-                                               PlaceholderText="Enter num"
-                                               Value="{Binding TopologyStructer.E}"/>
-                                <NumericUpDown ShowButtonSpinner="False"
-                                               PlaceholderText="Enter num"
-                                               Value="{Binding TopologyStructer.poisson}"/>
-                                <NumericUpDown ShowButtonSpinner="False"
-                                               PlaceholderText="Enter num"
-                                               Value="{Binding Thinkness}"/>
-                            </StackPanel>
-                        </Grid>
-                    </Grid>
+
+
+
+        <ScrollViewer Grid.Column="1" Margin="5,10,10,10">
+            <StackPanel Spacing="12">
+
+                <TextBlock Text="Назначение материалов" FontSize="14" FontWeight="Bold" HorizontalAlignment="Center" />
+
+                <TextBlock Text="Область / зона:" FontSize="12" />
+                <ComboBox ItemsSource="{Binding RegionAssignments}"
+                          SelectedItem="{Binding SelectedRegion, Mode=TwoWay}"
+                          HorizontalAlignment="Stretch">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="top:RegionAssignment">
+                            <TextBlock>
+                                <Run Text="[" /><Run Text="{Binding RegionId}" /><Run Text="] " />
+                                <Run Text="{Binding RegionName}" />
+                            </TextBlock>
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+
+                <TextBlock Text="Материал из таблицы:" FontSize="12" />
+                <ComboBox ItemsSource="{Binding MaterialPresets}"
+                          SelectedItem="{Binding SelectedRegion.SelectedMaterial, Mode=TwoWay}"
+                          IsEnabled="{Binding SelectedRegion, Converter={x:Static ObjectConverters.IsNotNull}}"
+                          HorizontalAlignment="Stretch">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="top:MaterialItem">
+                            <TextBlock>
+                                <Run Text="[" /><Run Text="{Binding Id}" /><Run Text="] " />
+                                <Run Text="{Binding Name}" />
+                            </TextBlock>
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+
+                <Separator />
+
+                <TextBlock Text="Сетка"
+                           FontSize="14"
+                           FontWeight="Bold"
+                           HorizontalAlignment="Center" />
+
+                <Grid ColumnDefinitions="95, *" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="6">
+                    <TextBlock Grid.Row="0" Grid.Column="0" VerticalAlignment="Center" Text="Мин. угол (°)" />
+                    <NumericUpDown Grid.Row="0" Grid.Column="1" ShowButtonSpinner="False"
+                                   Value="{Binding TopologyStructer.Geometry.MinAngle}"
+                                   Minimum="1" Maximum="34" />
+
+                    <TextBlock Grid.Row="1" Grid.Column="0" VerticalAlignment="Center" Text="Макс. S" />
+                    <NumericUpDown Grid.Row="1" Grid.Column="1" ShowButtonSpinner="False"
+                                   Value="{Binding TopologyStructer.Geometry.MaxArea}"
+                                   Minimum="0.0001" />
+
+                    <TextBlock Grid.Row="2" Grid.Column="0" VerticalAlignment="Center" Text="Шаг ребра" />
+                    <NumericUpDown Grid.Row="2" Grid.Column="1" ShowButtonSpinner="False"
+                                   Value="{Binding TopologyStructer.Geometry.MaxSegmentLength}"
+                                   Minimum="0.001" />
+                </Grid>
+
+                <Separator />
+
+                <TextBlock Text="Правая часть (f)" FontWeight="SemiBold" />
+                <TextBox Text="{Binding RightPart}" PlaceholderText="0, 0" />
+
+                <Separator />
+
+                <TextBlock Text="Краевые условия" FontSize="14" FontWeight="Bold" HorizontalAlignment="Center" />
+
+                <TextBlock Text="Граница (ребро):" FontSize="12" />
+                <ComboBox ItemsSource="{Binding BoundaryAssignments}"
+                          SelectedItem="{Binding SelectedEdge, Mode=TwoWay}"
+                          HorizontalAlignment="Stretch">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="top:BoundaryAssignment">
+                            <TextBlock>
+                                <Run Text="[" /><Run Text="{Binding Id}" /><Run Text="] " />
+                                <Run Text="{Binding EdgeName}" />
+                            </TextBlock>
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+
+                <TextBlock Text="Условие из таблицы:" FontSize="12" />
+                <ComboBox ItemsSource="{Binding BoundaryPresets}"
+                          SelectedItem="{Binding SelectedEdge.SelectedCondition, Mode=TwoWay}"
+                          IsEnabled="{Binding SelectedEdge, Converter={x:Static ObjectConverters.IsNotNull}}"
+                          HorizontalAlignment="Stretch">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="top:BoundaryConditionItem">
+                            <TextBlock>
+                                <Run Text="[" /><Run Text="{Binding Id}" /><Run Text="] " />
+                                <Run Text="{Binding Name}" />
+                            </TextBlock>
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+
+                <StackPanel Spacing="6"
+                            IsEnabled="{Binding SelectedEdge.SelectedCondition, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <ComboBox ItemsSource="{Binding BoundaryKinds}"
+                              SelectedItem="{Binding SelectedEdge.SelectedCondition.Type, Mode=TwoWay}"
+                              HorizontalAlignment="Stretch" />
+                    <TextBox Text="{Binding SelectedEdge.SelectedCondition.Expression, Mode=TwoWay}"
+                             Watermark="x, y (напр. 0, 1500)" />
                 </StackPanel>
-                <Grid Grid.Row="1" Margin="0 10 0 10">
-                            <StackPanel Spacing="5">
-                                <TextBlock TextAlignment="Center" Text="Dirichlet" />
-                                <TextBox Text="{Binding Dirichlet}" PlaceholderText="Enter first condition"/>
-                                <TextBlock TextAlignment="Center" Text="Right part" />
-                                <TextBox Text="{Binding RightPart}" PlaceholderText="Enter right part"/>
-                                <TextBlock Text="Режим заливки:" Margin="0,10,0,0"/>
-                                <ComboBox Name="ModeSelector" SelectedIndex="0" HorizontalAlignment="Stretch">
-                                    <ComboBoxItem Content="Перемещения (|u|)"/>
-                                    <ComboBoxItem Content="Напряжения (|σ|)"/>
-                                </ComboBox>
-                            </StackPanel>
-                        </Grid>
-                <StackPanel Grid.Row="2" Margin="0,10,0,10" Spacing="0" >
-                    <StackPanel VerticalAlignment="Top" Spacing ="5">
-                        <Button HorizontalAlignment="Stretch"
-                                Command="{Binding ViewInizializeProblem}">
-                            <TextBlock Text="Сгенерировать сетку"
-                                       TextWrapping="Wrap"
-                                       TextAlignment="Center"
-                                       />
-                        </Button>
-                        <Button HorizontalAlignment="Stretch"
-                                Command="{Binding ViewStartCalculate}">
-                            <TextBlock Text="Решить задачу"
-                                       TextWrapping="Wrap"
-                                       TextAlignment="Center"/>
-                        </Button>
-                    </StackPanel>
+
+                <Separator />
+
+                <TextBlock Text="Режим заливки:" FontWeight="SemiBold" />
+                <ComboBox Name="ModeSelector" SelectedIndex="0" HorizontalAlignment="Stretch">
+                    <ComboBoxItem Content="Перемещения (|u|)" />
+                    <ComboBoxItem Content="Напряжения (|σ|)" />
+                </ComboBox>
+
+                <StackPanel Spacing="6" Margin="0,6,0,0">
+                    <Button HorizontalAlignment="Stretch"
+                            Command="{Binding ViewInizializeProblem}">
+                        <TextBlock Text="Сгенерировать сетку" TextAlignment="Center" />
+                    </Button>
+                    <Button HorizontalAlignment="Stretch"
+                            Command="{Binding ViewSaveConfigs}">
+                        <TextBlock Text="Сохранить в JSON" TextAlignment="Center" />
+                    </Button>
+                    <Button HorizontalAlignment="Stretch"
+                            Command="{Binding ViewStartCalculate}">
+                        <TextBlock Text="Решить задачу" TextAlignment="Center" />
+                    </Button>
                 </StackPanel>
-            </Grid>
-        </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
     </Grid>
 </Window>
