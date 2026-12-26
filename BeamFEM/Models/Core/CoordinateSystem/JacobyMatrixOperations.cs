@@ -81,8 +81,27 @@ public static class MatrixOperations
                 lhs.X * rhs[0, 2] + lhs.Y * rhs[1, 2] + lhs.Z * rhs[2, 2]
             );
 
-        public static ConstantJacobyMatrix3X3 Inverse(ConstantJacobyMatrix3X3 matrix)
-            => throw new NotImplementedException("TODO: Implement inverse for 3x3 matrix");
+        public static ConstantJacobyMatrix3X3 Inverse(ConstantJacobyMatrix3X3 matrix) 
+        {
+            var det = Det(matrix);
+            var minor1 = matrix[2, 2] * matrix[1, 1] - matrix[1, 2] * matrix[2, 1];
+            var minor2 = -(matrix[0, 1] * matrix[2, 2] - matrix[2, 1] * matrix[0, 2]);
+            var minor3 = matrix[0, 1] * matrix[1, 2] - matrix[0, 2] * matrix[1, 1];
+            var minor4 = -(matrix[2, 2] * matrix[1, 0] - matrix[2, 0] * matrix[1, 2]);
+            var minor5 = (matrix[2, 2] * matrix[0, 0] - matrix[0, 2] * matrix[2, 0]);
+            var minor6 = -(matrix[1, 2] * matrix[0, 0] - matrix[1, 0] * matrix[0, 2]);
+            var minor7 = matrix[1, 0] * matrix[2, 1] - matrix[1, 1] * matrix[2, 0];
+            var minor8 = -(matrix[0, 0] * matrix[2, 1] - matrix[2, 0] * matrix[0, 1]);
+            var minor9 = matrix[1, 1] * matrix[0, 0] - matrix[1, 0] * matrix[0, 1];
+
+            return new(new[,] {
+                {minor1/det, minor2/det, minor3/det},
+                {minor4/det, minor5/det,minor6/det },
+                { minor7/det, minor8/det, minor9/det}
+            });
+
+        }
+            
     }
 
     // Segment parametrization
