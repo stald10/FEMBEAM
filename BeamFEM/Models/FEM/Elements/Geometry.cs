@@ -1,5 +1,7 @@
 ﻿using BeamFEM.Models.Core.CoordinateSystem;
 using BeamFEM.Models.FEM.Mesh;
+using Microsoft.VisualBasic;
+using SkiaSharp;
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -29,6 +31,80 @@ public class SegmentGeometry<TSpace> : ElementGeometry<TSpace, Vector1D>
 
     public override ICoordinateTransform<TSpace, Vector1D> MasterElementCoordinateSystem =>
         new SegmentParametrization<TSpace>(Mesh[Vertices[0]], Mesh[Vertices[1]]);
+}
+
+public class SegmentTriangleGeometry<TSpace> : ElementGeometry<TSpace, Vector2D>
+    where TSpace : struct, IVectorBase<TSpace>
+{
+    public SegmentTriangleGeometry(int[] vertexIndices) : base(vertexIndices) 
+    {
+        if (vertexIndices.Length != 3)
+            throw new ArgumentException($"Expected 3 vertices for {nameof(SegmentGeometry<>)} but got {vertexIndices.Length}");
+    }
+
+    public override IEnumerable<Edge> Edges
+    {
+        get
+        {
+            yield return new(Vertices[0], Vertices[1]);
+            yield return new(Vertices[1], Vertices[2]);
+            yield return new(Vertices[2], Vertices[0]);
+        }
+    }
+
+    public override int EdgeCount => 3;
+
+    public override ICoordinateTransform<TSpace, Vector2D> MasterElementCoordinateSystem =>
+        new SegmentTriangleParametrization<TSpace>(Mesh[Vertices[0]], Mesh[Vertices[1]], Mesh[Vertices[2]]);
+
+    public override bool ContainsPoint(TSpace point, double epsilon = 1E-12)
+    {
+        if (TSpace.Dimensions != 2) return false;
+        var (xi, eta) = MasterElementCoordinateSystem.Transform(point);
+        return
+            xi >= -epsilon &&
+            eta >= -epsilon &&
+            (xi + eta) <= 1 + epsilon;
+
+    }
+}
+
+public sealed class TetrahedronGeomenty : VolumeElementGeometry3D 
+{
+    public TetrahedronGeomenty(int[] vertexIndices) : base(vertexIndices)
+    {
+        if (vertexIndices.Length != 4)
+            throw new ArgumentException($"Expected 4 vertices for {nameof(TriangleGeometry)} but got {vertexIndices.Length}");
+    }
+
+    public override IEnumerable<Edge> Edges 
+    {
+        get 
+        {
+            yield return new(Vertices[0], Vertices[1]);
+            yield return new(Vertices[1], Vertices[2]);
+            yield return new(Vertices[2], Vertices[0]);
+            yield return new(Vertices[0], Vertices[3]);
+            yield return new(Vertices[1], Vertices[3]);
+            yield return new(Vertices[2], Vertices[3]);
+        }
+    }
+
+    public override int EdgeCount => 6;
+    public override bool ContainsPoint(Vector3D point, double epsilon = 1E-12)
+    {
+        var (xi, eta, mu) = MasterElementCoordinateSystem.Transform(point);
+        return
+            xi >= -epsilon &&
+            eta >= -epsilon &&
+            mu >= -epsilon &&
+            (xi + eta + mu) <= 1 + epsilon;
+    }
+
+    public override ICoordinateTransform<Vector3D, Vector3D> MasterElementCoordinateSystem =>
+        new BarycentricCoordinateSystem3D(
+                Mesh[Vertices[0]], Mesh[Vertices[1]], Mesh[Vertices[2]], Mesh[Vertices[3]]
+            );
 }
 
 public sealed class TriangleGeometry : VolumeElementGeometry2D

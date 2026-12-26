@@ -3,12 +3,57 @@ using BeamFEM.Models.Core.IElement;
 using BeamFEM.Models.FEM.Basis;
 using System;
 using System.Diagnostics;
+using System.Runtime.Intrinsics.X86;
 using System.Text;
 using Telma;
 
 namespace BeamFEM.Models.FEM.Elements
 {
+    public class HierarchicalLinearTetrahedronTensorFactory : IFiniteElementFactory3D
+    {
+        public IFiniteElement3D CreateElement(IMesh3D mesh, int[] vertices, int materialIndex)
+        {
+            var basis = DefaultBasis();
+            return new FiniteElement3D(
+                Geometry: new TetrahedronGeomenty(vertices) { Mesh = mesh },
+                DOF: new Dof(basis),
+                BasisSet: basis,
+                MaterialIndex: materialIndex
+            );
+        }
 
+        public static IBasisSet3D DefaultBasis() => new BasisSet3D(
+            Quadratures.TetrahedronOrder7,
+            TriangleBasis.Hierarchical.L3_3D,
+            TriangleBasis.Hierarchical.L1_3D,
+            TriangleBasis.Hierarchical.L2_3D,
+            TriangleBasis.Hierarchical.L4_3D
+            );
+
+        public sealed class Dof(IBasisSet3D basis) : DofManager(dofCount: 12)
+        {
+            private readonly IBasisSet3D _basis = basis;
+
+            public override int NumberOfDofOnEdge => 0;
+            public override int NumberOfDofOnElement => 0;
+            public override int NumberOfDofOnVertex => 3;
+
+            public override void SetEdgeDof(int localEdgeIndex, bool isOrientationFlipped, int n, int dofIndex) =>
+                throw new NotSupportedException();
+
+            public override void SetElementDof(int n, int dofIndex) =>
+    throw new NotSupportedException();
+
+            public override void SetVertexDof(int localVertexIndex, int n, int dofIndex)
+            {
+                AssertIsValidVertexDofNumber(n);
+                Debug.Assert(0 <= localVertexIndex && localVertexIndex < 4);
+                _dof[localVertexIndex] = dofIndex;
+            }
+
+
+        }
+    }
     public class HierarchicalCubicTriangleTensorFactory : IFiniteElementFactory2D
     {
         public IFiniteElement2D CreateElement(IMesh2D mesh, int[] vertices, int materialIndex)
@@ -43,8 +88,6 @@ namespace BeamFEM.Models.FEM.Elements
             public override int NumberOfDofOnVertex => 2;
             public override int NumberOfDofOnEdge => 4;
             public override int NumberOfDofOnElement => 2;
-            private int offset;
-            public override int OffsetIndex { get => offset; set => offset = value; }
             public override void SetVertexDof(int localVertexIndex, int n, int dofIndex)
             {
                 AssertIsValidVertexDofNumber(n);
@@ -114,8 +157,6 @@ namespace BeamFEM.Models.FEM.Elements
             public override int NumberOfDofOnEdge => 2;
             public override int NumberOfDofOnElement => 1;
 
-            private int offset;
-            public override int OffsetIndex { get => offset; set => offset = value; }
 
             public override void SetVertexDof(int localVertexIndex, int n, int dofIndex)
             {

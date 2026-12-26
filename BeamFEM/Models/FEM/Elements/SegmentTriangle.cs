@@ -9,6 +9,48 @@ using Telma;
 
 namespace BeamFEM.Models.FEM.Elements;
 
+public sealed class HierarchicalLinearTriangleTensorFactory : IBoundaryElementFactory3D
+{
+    public IBoundaryElement3D CreateBoundary(IMesh3D mesh, int[] vertices, int boundaryIndex)
+    {
+        var basis = DefaultBasis();
+        return new BoundaryElement3D(
+            Geometry: new SegmentTriangleGeometry<Vector3D>(vertices) { Mesh = mesh},
+            DOF: new Dof(basis),
+            BasisSet: basis,
+            BoundaryIndex: boundaryIndex
+            );
+    }
+
+    public static IBasisSet2D DefaultBasis() => new BasisSet2D(
+        Quadratures.TriangleOrder18,
+        TriangleBasis.Hierarchical.L3,
+        TriangleBasis.Hierarchical.L1,
+        TriangleBasis.Hierarchical.L2
+    );
+
+    public sealed class Dof(IBasisSet2D basis) : DofManager(dofCount: 9) 
+    {
+        private readonly IBasisSet2D _basis = basis;
+        public override int NumberOfDofOnVertex => 3;
+        public override int NumberOfDofOnEdge => 0;
+        public override int NumberOfDofOnElement => 0;
+
+        public override void SetEdgeDof(int localEdgeIndex, bool isOrientationFlipped, int n, int dofIndex) =>
+            throw new NotSupportedException();
+
+        public override void SetElementDof(int n, int dofIndex) =>
+            throw new NotSupportedException();
+
+        public override void SetVertexDof(int localVertexIndex, int n, int dofIndex)
+        {
+            AssertIsValidVertexDofNumber(n);
+            Debug.Assert(0 <= localVertexIndex && localVertexIndex < 3);
+            _dof[localVertexIndex] = dofIndex;
+        }
+    }
+}
+
 public sealed class HierarchicalCubicSegmentTensorFactory : IBoundaryElementFactory2D
 {
     public IBoundaryElement2D CreateBoundary(IMesh2D mesh, int[] vertices, int boundaryIndex)
@@ -36,8 +78,6 @@ public sealed class HierarchicalCubicSegmentTensorFactory : IBoundaryElementFact
         public override int NumberOfDofOnVertex => 2;
         public override int NumberOfDofOnEdge => 4;
         public override int NumberOfDofOnElement => 0;
-        private int offset;
-        public override int OffsetIndex { get => offset; set => offset = value; }
 
         //неправильные set dof
         public override void SetVertexDof(int localVertexIndex, int n, int dofIndex)
@@ -91,8 +131,6 @@ public sealed class HierarchicalCubicSegmentFactory : IBoundaryElementFactory2D
         public override int NumberOfDofOnVertex => 1;
         public override int NumberOfDofOnEdge => 2;
         public override int NumberOfDofOnElement => 0;
-        private int offset;
-        public override int OffsetIndex { get => offset; set => offset = value; }
 
         public override void SetVertexDof(int localVertexIndex, int n, int dofIndex)
         {
