@@ -10,7 +10,7 @@ public static partial class TriangleBasis
 
     public static class Hierarchical 
     {
-        // Linear:
+        // 2D
 
         // Linear:
 
@@ -41,6 +41,46 @@ public static partial class TriangleBasis
         /// <summary>L1L2L3(ξ, η) = ξ * η * (1 - ξ - η)</summary>
         public static readonly IBasisFunction2D L1L2L3 = new TriangleL1L2L3();
 
+        //3D
+
+        // Linear:
+        /// <summary>L1(ξ, η, μ) = ξ </summary>
+        public static readonly IBasisFunction3D L1_3D = new Triangle3DL1();
+        /// <summary>L1(ξ, η, μ) = η </summary>
+        public static readonly IBasisFunction3D L2_3D = new Triangle3DL2();
+        /// <summary>L1(ξ, η, μ) = μ </summary>
+        public static readonly IBasisFunction3D L3_3D = new Triangle3DL3();
+        /// <summary>L1(ξ, η, μ) = 1 - ξ - η - μ </summary>
+        public static readonly IBasisFunction3D L4_3D = new Triangle3DL4();
+
+    }
+
+    private readonly struct Triangle3DL1 : IBasisFunction3D
+    {
+        public Vector3D Derivatives(Vector3D point) => Vector3D.XAxis; // [d/dξ, d/dη, d/dμ]
+
+        public double Value(Vector3D point) => point.X; // ξ
+    }
+
+    private readonly struct Triangle3DL2 : IBasisFunction3D
+    {
+        public Vector3D Derivatives(Vector3D point) => Vector3D.YAxis;  // [d/dξ, d/dη, d/dμ]
+
+        public double Value(Vector3D point) => point.Y; //η
+    }
+
+    private readonly struct Triangle3DL3 : IBasisFunction3D
+    {
+        public Vector3D Derivatives(Vector3D point) => Vector3D.ZAxis;  // [d/dξ, d/dη, d/dμ]
+
+        public double Value(Vector3D point) => point.Z; //μ
+    }
+
+    private readonly struct Triangle3DL4 : IBasisFunction3D
+    {
+        public Vector3D Derivatives(Vector3D point) => new(1, 1, 1); // [d/dξ, d/dη, d/dμ]
+
+        public double Value(Vector3D point) => 1 - point.X - point.Y - point.Z; // 1 - ξ - η - μ
     }
 
 
