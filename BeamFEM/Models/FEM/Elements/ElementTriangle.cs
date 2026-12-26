@@ -24,10 +24,10 @@ namespace BeamFEM.Models.FEM.Elements
 
         public static IBasisSet3D DefaultBasis() => new BasisSet3D(
             Quadratures.TetrahedronOrder7,
-            TriangleBasis.Hierarchical.L3_3D,
+            TriangleBasis.Hierarchical.L4_3D,
             TriangleBasis.Hierarchical.L1_3D,
             TriangleBasis.Hierarchical.L2_3D,
-            TriangleBasis.Hierarchical.L4_3D
+            TriangleBasis.Hierarchical.L3_3D
             );
 
         public sealed class Dof(IBasisSet3D basis) : DofManager(dofCount: 12)
@@ -48,7 +48,7 @@ namespace BeamFEM.Models.FEM.Elements
             {
                 AssertIsValidVertexDofNumber(n);
                 Debug.Assert(0 <= localVertexIndex && localVertexIndex < 4);
-                _dof[localVertexIndex] = dofIndex;
+                _dof[3*localVertexIndex+n] = dofIndex;
             }
 
 

@@ -46,7 +46,7 @@ public sealed class HierarchicalLinearTriangleTensorFactory : IBoundaryElementFa
         {
             AssertIsValidVertexDofNumber(n);
             Debug.Assert(0 <= localVertexIndex && localVertexIndex < 3);
-            _dof[localVertexIndex] = dofIndex;
+            _dof[3*localVertexIndex+n] = dofIndex;
         }
     }
 }
