@@ -78,7 +78,7 @@ public static partial class TriangleBasis
 
     private readonly struct Triangle3DL4 : IBasisFunction3D
     {
-        public Vector3D Derivatives(Vector3D point) => new(1, 1, 1); // [d/dξ, d/dη, d/dμ]
+        public Vector3D Derivatives(Vector3D point) => new(-1, -1, -1); // [d/dξ, d/dη, d/dμ]
 
         public double Value(Vector3D point) => 1 - point.X - point.Y - point.Z; // 1 - ξ - η - μ
     }
