@@ -39,7 +39,7 @@ public class SegmentTriangleGeometry<TSpace> : ElementGeometry<TSpace, Vector2D>
     public SegmentTriangleGeometry(int[] vertexIndices) : base(vertexIndices) 
     {
         if (vertexIndices.Length != 3)
-            throw new ArgumentException($"Expected 3 vertices for {nameof(SegmentGeometry<>)} but got {vertexIndices.Length}");
+            throw new ArgumentException($"Expected 3 vertices for {nameof(SegmentTriangleGeometry<>)} but got {vertexIndices.Length}");
     }
 
     public override IEnumerable<Edge> Edges
@@ -59,12 +59,14 @@ public class SegmentTriangleGeometry<TSpace> : ElementGeometry<TSpace, Vector2D>
 
     public override bool ContainsPoint(TSpace point, double epsilon = 1E-12)
     {
-        if (TSpace.Dimensions != 2) return false;
         var (xi, eta) = MasterElementCoordinateSystem.Transform(point);
-        return
-            xi >= -epsilon &&
-            eta >= -epsilon &&
-            (xi + eta) <= 1 + epsilon;
+        if (
+            xi < -epsilon ||
+            eta < -epsilon ||
+            (xi + eta) > 1 + epsilon) return false;
+
+        var proj = MasterElementCoordinateSystem.InverseTransform(new(xi, eta));
+        return (point - proj).Norm <= epsilon;
 
     }
 }
