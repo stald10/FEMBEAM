@@ -2858,7 +2858,8 @@ namespace TestsFEM
 
             var solver = new Tensor3DEllipticSolver(
                 PardisoMatrix.Factory,
-                
+                NumericIntegratorTensor3D.Instance,
+                new PardisoSolver()  
                 );
         }
     }
