@@ -4,11 +4,13 @@ global using EllipticProblem2D = BeamFEM.Models.FEM.Problem.EllipticProblem<Telm
 global using EllipticProblem3D = BeamFEM.Models.FEM.Problem.EllipticProblem<Telma.Vector3D>;
 
 global using TensorEllipticProblem2D = BeamFEM.Models.FEM.Problem.TensorEllipticProblem<Telma.Vector2D>;
+global using TensorEllipticProblem3D = BeamFEM.Models.FEM.Problem.TensorEllipticProblem<Telma.Vector3D>;
 
 global using EllipticSolver2D = BeamFEM.Models.FEM.Problem.EllipticSolver<Telma.Vector2D, Telma.Vector1D, BeamFEM.Models.Core.CoordinateSystem.MatrixOperations.Ops2X2>;
 global using EllipticSolver3D = BeamFEM.Models.FEM.Problem.EllipticSolver<Telma.Vector3D, Telma.Vector2D, BeamFEM.Models.Core.CoordinateSystem.MatrixOperations.Ops3X3>;
 
 global using TensorEllipticSolver = BeamFEM.Models.FEM.Problem.TensorElipticSolver<Telma.Vector2D, Telma.Vector1D, BeamFEM.Models.Core.CoordinateSystem.MatrixOperations.Ops2X2>;
+global using Tensor3DEllipticSolver = BeamFEM.Models.FEM.Problem.TensorElipticSolver<Telma.Vector3D, Telma.Vector2D, BeamFEM.Models.Core.CoordinateSystem.MatrixOperations.Ops3X3>;
 
 global using BoundaryCondition1D = BeamFEM.Models.FEM.Problem.BoundaryCondition<Telma.Vector1D>;
 global using BoundaryCondition2D = BeamFEM.Models.FEM.Problem.BoundaryCondition<Telma.Vector2D>;
@@ -16,6 +18,7 @@ global using BoundaryCondition3D = BeamFEM.Models.FEM.Problem.BoundaryCondition<
 
 global using NumericItegrator2D = BeamFEM.Models.FEM.Integrator.NumericIntegrator<Telma.Vector2D, Telma.Vector1D, BeamFEM.Models.Core.CoordinateSystem.MatrixOperations.Ops2X2>;
 global using NumericIntegratorTensor2D = BeamFEM.Models.FEM.Integrator.NumericIntegratorTensor<Telma.Vector2D, Telma.Vector1D, BeamFEM.Models.Core.CoordinateSystem.MatrixOperations.Ops2X2>;
+global using NumericIntegratorTensor3D = BeamFEM.Models.FEM.Integrator.NumericIntegratorTensor<Telma.Vector3D, Telma.Vector2D, BeamFEM.Models.Core.CoordinateSystem.MatrixOperations.Ops3X3>;
 
 using BeamFEM.Models.Core.CoordinateSystem;
 using BeamFEM.Models.FEM.Elements;
@@ -2793,6 +2796,70 @@ namespace TestsFEM
             }
 
             Console.WriteLine($"Ошибка C#Fem - Fenics: {-1.4888133627943718 - (-1.488811744761461)}");
+        }
+    }
+
+    public class Tensor3DLinarTest 
+    {
+        private static string TwoNotMasterTriangles3 => """
+        4
+        0 0 
+        2 0
+        0 1
+        2 1
+        2
+        0 1 2 0
+        1 2 3 0
+        4
+        0 1 0 
+        2 3 0 
+        0 2 0 
+        1 3 0 
+        """;
+
+        [Fact]
+        public void AllDirichletLinearFunction() 
+        {
+            var System = SystemInput.GeneralParametr(LocalPath.GetLocalPath2());
+
+            string gridS = System.grid.ToString();
+            double ES = System.E;
+            double PS = System.Poisson;
+
+            var mesh = new StringReader(TwoNotMasterTriangles3).ReadMesh3D(
+                            coordinateSystem: IdentityTransform<Vector3D>.Instance,
+                            FiniteElements.Triangle.Hierarchical3DTensorLinear,
+                            FiniteElements.Segment.Hierarchical3DTensorLinear
+            );
+
+            double _E = ES / (1 - PS * PS);
+
+            static Vector3D u(Vector3D p) => new Vector3D(
+                p.X,
+                p.Y,
+                p.Z);
+            var problem = new TensorEllipticProblem3D(
+                Materials: [new(
+                            Thinkness: _ => 1.0,
+                            E: _ => ES,
+                            Poisson: _ => PS,
+                            Source: p => new Vector3D(
+                                0.0,
+                                0.0,
+                                0.0)
+                    )],
+                        BoundaryConditions: [
+                            new BoundaryCondition3D.TensorDirichlet(Value: (x,_) => u(x)),
+                            new BoundaryCondition3D.Neumann(Flux: (p,_)=>0),
+                            new BoundaryCondition3D.Robin(Beta: (p,_) => 0, UBeta: (p,_) => 0)
+                            ],
+                        mesh
+                );
+
+            var solver = new Tensor3DEllipticSolver(
+                PardisoMatrix.Factory,
+                
+                );
         }
     }
 
