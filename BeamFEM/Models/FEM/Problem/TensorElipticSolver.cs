@@ -7,6 +7,7 @@ using BeamFEM.Models.FEM.Mesh;
 using System;
 using System.Collections.Generic;
 using System.Text;
+using Telma;
 using Telma.Extensions;
 
 namespace BeamFEM.Models.FEM.Problem
@@ -77,13 +78,17 @@ namespace BeamFEM.Models.FEM.Problem
                 solverParams
             );
 
-            assembler.CalculateStress(
-                id => problem.Materials[id].Thinkness,
-                id => problem.Materials[id].E,
-                id => problem.Materials[id].Poisson,
-                solution,
-                ref sigma
-                );
+            if (typeof(TSpace) == typeof(Vector2D)) 
+            {
+                assembler.CalculateStress(
+                    id => problem.Materials[id].Thinkness,
+                    id => problem.Materials[id].E,
+                    id => problem.Materials[id].Poisson,
+                    solution,
+                    ref sigma
+                    );
+            }
+
 
             return new(
                 mesh: mesh,

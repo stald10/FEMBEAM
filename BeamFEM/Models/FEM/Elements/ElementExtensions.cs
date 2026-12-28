@@ -34,6 +34,12 @@ public static class FiniteElementExtensions
             return self.EvaluateAtElementTensorSpace(coefficients, ep);
         }
 
+        public Vector3D Tensor3DEvaluate(ReadOnlySpan<double> coefficients, TSpace point) 
+        {
+            var ep = self.MasterElementCoordinateSystem.Transform(point); // element-space point
+            return self.EvaluateAtElementTensor3DSpace(coefficients, ep);
+        }
+
         public double[] TensorEvaluateStress(ReadOnlySpan<double> coefficients) 
         {
              // element-space point
@@ -90,6 +96,27 @@ public static class FiniteElementExtensions
 
             return disp.ToArray();
 
+        }
+
+
+        public Vector3D EvaluateAtElementTensor3DSpace(ReadOnlySpan<double> coefficients, TBoundary point) 
+        {
+            double u = 0.0;
+            double v = 0.0;
+            double w = 0.0;
+            for (int i = 0; i < 4; ++i) 
+            {
+                int dofU = self.DOF.Dof[3 * i];
+                int dofV = self.DOF.Dof[3 * i + 1];
+                int dofW = self.DOF.Dof[3 * i + 2];
+
+                double basis = self.Basis[i].Value(point);
+
+                u += coefficients[dofU] * basis;
+                v += coefficients[dofV] * basis;
+                w += coefficients[dofW] * basis;
+            }
+            return new Vector3D(u, v, w);
         }
 
         public Vector2D EvaluateAtElementTensorSpace(ReadOnlySpan<double> coefficients, TBoundary point) 

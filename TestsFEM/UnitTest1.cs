@@ -18,7 +18,7 @@ global using BoundaryCondition3D = BeamFEM.Models.FEM.Problem.BoundaryCondition<
 
 global using NumericItegrator2D = BeamFEM.Models.FEM.Integrator.NumericIntegrator<Telma.Vector2D, Telma.Vector1D, BeamFEM.Models.Core.CoordinateSystem.MatrixOperations.Ops2X2>;
 global using NumericIntegratorTensor2D = BeamFEM.Models.FEM.Integrator.NumericIntegratorTensor<Telma.Vector2D, Telma.Vector1D, BeamFEM.Models.Core.CoordinateSystem.MatrixOperations.Ops2X2>;
-global using NumericIntegratorTensor3D = BeamFEM.Models.FEM.Integrator.NumericIntegratorTensor<Telma.Vector3D, Telma.Vector2D, BeamFEM.Models.Core.CoordinateSystem.MatrixOperations.Ops3X3>;
+global using NumericIntegratorTensor3D = BeamFEM.Models.FEM.Integrator.NumericIntegratorTensor3DCartezian<Telma.Vector3D, Telma.Vector2D, BeamFEM.Models.Core.CoordinateSystem.MatrixOperations.Ops3X3>;
 
 using BeamFEM.Models.Core.CoordinateSystem;
 using BeamFEM.Models.FEM.Elements;
@@ -2801,20 +2801,23 @@ namespace TestsFEM
 
     public class Tensor3DLinarTest 
     {
-        private static string TwoNotMasterTriangles3 => """
+        private static string FourTetrahedronsWithInnerNode => """
+        5
+        0 0 0
+        1 0 0
+        0 1 0
+        0 0 1
+        0.2 0.2 0.2
         4
-        0 0 
-        2 0
-        0 1
-        2 1
-        2
+        0 1 2 4 0
+        0 1 3 4 0
+        0 2 3 4 0
+        1 2 3 4 0
+        4
         0 1 2 0
+        0 1 3 0
+        0 2 3 0
         1 2 3 0
-        4
-        0 1 0 
-        2 3 0 
-        0 2 0 
-        1 3 0 
         """;
 
         [Fact]
@@ -2826,7 +2829,7 @@ namespace TestsFEM
             double ES = System.E;
             double PS = System.Poisson;
 
-            var mesh = new StringReader(TwoNotMasterTriangles3).ReadMesh3D(
+            var mesh = new StringReader(FourTetrahedronsWithInnerNode).ReadMesh3D(
                             coordinateSystem: IdentityTransform<Vector3D>.Instance,
                             FiniteElements.Triangle.Hierarchical3DTensorLinear,
                             FiniteElements.Segment.Hierarchical3DTensorLinear
@@ -2850,7 +2853,7 @@ namespace TestsFEM
                     )],
                         BoundaryConditions: [
                             new BoundaryCondition3D.TensorDirichlet(Value: (x,_) => u(x)),
-                            new BoundaryCondition3D.Neumann(Flux: (p,_)=>0),
+                            new BoundaryCondition3D.TensorNeumann(Flux: p => new Vector3D(0.0, 0.0, 0.0)),
                             new BoundaryCondition3D.Robin(Beta: (p,_) => 0, UBeta: (p,_) => 0)
                             ],
                         mesh
@@ -2861,6 +2864,19 @@ namespace TestsFEM
                 NumericIntegratorTensor3D.Instance,
                 new PardisoSolver()  
                 );
+
+            var solution = solver.Solve(problem, new ISolver.Params(1e-13, 10000));
+
+            //var diff = solution.DifferenceTensor(p => u(p));
+            //Console.WriteLine($"L2 ошибка 3D: {diff:E14}");
+
+            for (int i = 0; i < mesh.VertexCount; i++)
+            {
+                var point = mesh[i];
+                var analitic = u(point);
+                var fem = solution.Tensor3DEvalute(point);
+                Console.WriteLine($"Точка {point} -> Аналитика: {analitic} | FEM: {fem} | Ошибка: {analitic - fem}");
+            }
         }
     }
 

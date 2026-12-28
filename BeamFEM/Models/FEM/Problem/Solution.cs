@@ -48,6 +48,20 @@ public sealed class StationarySolution<TSpace, TBoundary, TOps>(
         return element.TensorEvaluate(_coefficients,point);
     }
 
+    public Vector3D Tensor3DEvalute(TSpace point, CoordinateSpace coordSpace = CoordinateSpace.Mesh) 
+    {
+        point = coordSpace switch
+        {
+            CoordinateSpace.Physical => Mesh.CoordinateSystem.Transform(point),
+            CoordinateSpace.Mesh => point,
+            _ => throw new NotSupportedException()
+        };
+        _searchTree ??= SearchTree<TSpace>.BuildFor(Mesh);
+        var element = _searchTree.FindElementAt(point) ??
+            throw new ArgumentException("Failed to find element at the point", nameof(point));
+        return element.Tensor3DEvaluate(_coefficients, point);
+    }
+
     public Vector3D TensorEvaluteStress(TSpace point, CoordinateSpace coordSpace = CoordinateSpace.Mesh) 
     {
         point = coordSpace switch

@@ -75,7 +75,7 @@ public class NumericIntegratorTensor3DCartezian<TSpace, TBoundary, TOps> : IInte
 
             var matrixB = new TensorMatrix(6, n);
 
-            double _E = (E(ep) * (1 - poisson(ep))) / (1 + poisson(ep)) * (1 - 2 * poisson(ep));
+            double _E = (E(ep) * (1 - poisson(ep))) /( (1 + poisson(ep)) * (1 - 2 * poisson(ep)));
 
             matrixD[0, 0] = 1;
             matrixD[0, 1] = (poisson(ep) / (1 - poisson(ep)));
@@ -92,7 +92,7 @@ public class NumericIntegratorTensor3DCartezian<TSpace, TBoundary, TOps> : IInte
 
             matrixD *= _E;
 
-            for (int i = 0; i < 6; ++i)
+            for (int i = 0; i < element.Basis.Length; ++i)
             {
 
                 if (element.Basis[i].Derivatives(ep) * invJ is Vector3D deriv)
