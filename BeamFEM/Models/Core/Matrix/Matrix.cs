@@ -84,6 +84,9 @@ public sealed class TensorMatrix(int n1, int n2) : IMatrix
 
     public static Span<double> operator *(TensorMatrix A, Vector2D vec) =>
         Mult(A, vec.AsSpan());
+    public static Span<double> operator *(TensorMatrix A, Vector3D vec) =>
+        Mult(A, vec.AsSpan());
+
     public static Span<double> operator *(TensorMatrix A, double[] vec) =>
         Mult(A, vec);
 

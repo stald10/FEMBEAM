@@ -9,6 +9,241 @@ using System.Reflection.Metadata.Ecma335;
 
 namespace BeamFEM.Models.FEM.Integrator;
 
+
+public class NumericIntegratorTensor3DCartezian<TSpace, TBoundary, TOps> : IIntegrator<TSpace, TBoundary, TOps>
+        where TSpace : IVectorBase<TSpace>
+        where TBoundary : IVectorBase<TBoundary>
+        where TOps : IMatrixOperations<TSpace, TSpace, TOps>
+{
+    private NumericIntegratorTensor3DCartezian() { }
+
+    public static readonly NumericIntegratorTensor3DCartezian<TSpace, TBoundary, TOps> Instance = new();
+
+    public LocalMatrix CalculateLocalStiffness(IFiniteElementBase<TSpace, TSpace> element, Func<TSpace, double> lambda)
+        => throw new NotSupportedException();
+
+
+    public LocalMatrix CalculateLocalMass(IFiniteElementBase<TSpace, TBoundary> element, Func<TSpace, double> gamma)
+        => CalculateLocalMass<TBoundary>(element, gamma);
+
+
+    public LocalMatrix CalculateLocalMass(IFiniteElementBase<TSpace, TSpace> element, Func<TSpace, double> gamma)
+        => CalculateLocalMass<TSpace>(element, gamma);
+
+    public void CalculateLocalLoad(IFiniteElementBase<TSpace, TBoundary> element, Func<TSpace, double> source, Span<double> outLoad)
+    {
+        throw new NotImplementedException();
+    }
+
+    public void CalculateLocalLoad(IFiniteElementBase<TSpace, TSpace> element, Func<TSpace, double> source, Span<double> outLoad)
+    {
+        throw new NotImplementedException();
+    }
+
+    public void CalculateTensorLocalLoad(IFiniteElementBase<TSpace, TSpace> element, Func<TSpace, TSpace> source, Span<double> outLoad, Func<TSpace, double> thinkness)
+            => CalculateTensor3DLocalLoad<TSpace>(element, source, outLoad, thinkness);
+
+
+    public void CalculateTensorLocalLoad(IFiniteElementBase<TSpace, TBoundary> element, Func<TSpace, TSpace> source, Span<double> outLoad, Func<TSpace, double> thinkness)
+             => CalculateTensor3DLocalLoad<TBoundary>(element, source, outLoad, thinkness);
+
+    public LocalMatrix CalculateLocalTensorStiffness(IFiniteElementBase<TSpace, TSpace> element, Func<TSpace, double> thinkness, Func<TSpace, double> E, Func<TSpace, double> poisson)
+    {
+        int n = element.DOF.Count;
+
+        var matrixD = new TensorMatrix(6, 6);
+        var stiffness = new LocalMatrix(n);
+
+        var masterCs = element.MasterElementCoordinateSystem;
+        var meshCs = element.Mesh.CoordinateSystem;
+
+        var masterInvJ = masterCs.InverseJacoby();
+        var meshInvJ = meshCs.InverseJacoby();
+
+
+        foreach (var q in element.Quadratures)
+        {
+            var ep = q.Point;
+            var mp = masterCs.InverseTransform(ep);
+            var invJ = masterInvJ.MulAt<TSpace, TSpace, TSpace, TOps>(ep, meshInvJ, mp);
+
+            var jac1 = masterCs.Jacobian(ep);
+            var jac2 = meshCs.Jacobian(mp);
+
+            var jacobian = Math.Abs(jac1 * jac2);
+            //var jacobian = Math.Abs(masterCs.Jacobian(ep));
+
+            var matrixB = new TensorMatrix(6, n);
+
+            double _E = (E(ep) * (1 - poisson(ep))) / (1 + poisson(ep)) * (1 - 2 * poisson(ep));
+
+            matrixD[0, 0] = 1;
+            matrixD[0, 1] = (poisson(ep) / (1 - poisson(ep)));
+            matrixD[0, 2] = matrixD[0, 1];
+            matrixD[1, 0] = matrixD[0, 1];
+            matrixD[1, 1] = 1;
+            matrixD[1, 2] = matrixD[0, 1];
+            matrixD[2, 0] = matrixD[0, 1];
+            matrixD[2, 1] = matrixD[0, 1];
+            matrixD[2, 2] = 1;
+            matrixD[3, 3] = (1 - 2 * poisson(ep)) / (2 * (1 - poisson(ep)));
+            matrixD[4, 4] = matrixD[3, 3];
+            matrixD[5, 5] = matrixD[3, 3];
+
+            matrixD *= _E;
+
+            for (int i = 0; i < 6; ++i)
+            {
+
+                if (element.Basis[i].Derivatives(ep) * invJ is Vector3D deriv)
+                {
+                    int dofU = 3 * i;
+                    int dofV = 3 * i + 1;
+                    int dofW = 3 * i + 2;
+
+                    matrixB[0, dofU] = deriv.X;
+                    matrixB[1, dofV] = deriv.Y;
+                    matrixB[2, dofW] = deriv.Z;
+
+                    matrixB[3, dofU] = deriv.Y;
+                    matrixB[3, dofV] = deriv.X;
+
+                    matrixB[4, dofV] = deriv.Z;
+                    matrixB[4, dofW] = deriv.Y;
+
+                    matrixB[5, dofU] = deriv.Z;
+                    matrixB[5, dofW] = deriv.X;
+                }
+
+
+            }
+
+            var matrixBT = matrixB.Tranpose();
+            var BTDB = matrixBT * matrixD * matrixB;
+
+            double Weight = thinkness(mp) * jacobian * q.Weight;
+
+            for (int i = 0; i < n; ++i)
+            {
+                for (int j = 0; j <= i; ++j)
+                {
+                    var val = BTDB[i, j] * Weight;
+                    stiffness[i, j] += val;
+                    if (i != j) stiffness[j, i] += val;
+                }
+            }
+        }
+        return stiffness;
+    }
+
+    private static LocalMatrix CalculateLocalMass<TB>(
+        IFiniteElementBase<TSpace, TB> element,
+        Func<TSpace, double> gamma
+        ) where TB : IVectorBase<TB>
+    {
+        int n = element.DOF.Count;
+        var mass = new LocalMatrix(n);
+
+        var masterCs = element.MasterElementCoordinateSystem;
+        var meshCs = element.Mesh.CoordinateSystem;
+
+        foreach (var q in element.Quadratures)
+        {
+            var ep = q.Point;
+            var mp = masterCs.InverseTransform(ep);
+
+            var jac1 = masterCs.Jacobian(ep);
+            var jac2 = meshCs.Jacobian(mp);
+            var jacobian = Math.Abs(jac1 * jac2);
+
+
+            var matrixN = new TensorMatrix(3, n);
+
+            for (int i = 0; i < element.Basis.Length; ++i)
+            {
+                int dofU = 3 * i;
+                int dofV = 3 * i + 1;
+                int dofW = 3 * i + 2;
+
+                var N = element.Basis[i].Value(ep);
+
+                matrixN[0, dofU] = N;
+                matrixN[1, dofV] = N;
+                matrixN[2, dofW] = N;
+
+            }
+
+            var matrixNTran = matrixN.Tranpose();
+
+            var NTN = matrixNTran * matrixN;
+
+            var Weight = jacobian * q.Weight;
+            for (int i = 0; i < n; ++i)
+            {
+                for (int j = 0; j <= i; ++j)
+                {
+                    var val = NTN[i, j] * Weight;
+                    mass[i, j] += val;
+                    if (i != j) mass[j, i] += val;
+                }
+            }
+        }
+        return mass;
+    }
+
+    private static void CalculateTensor3DLocalLoad<TB>(
+        IFiniteElementBase<TSpace, TB> element,
+        Func<TSpace, TSpace> source,
+        Span<double> outLoad,
+        Func<TSpace, double> thinkness) where TB : IVectorBase<TB>
+    {
+        int n = element.DOF.Count;
+        var masterCs = element.MasterElementCoordinateSystem;
+        var meshCs = element.Mesh.CoordinateSystem;
+
+        outLoad.Clear();
+
+        foreach (var q in element.Quadratures)
+        {
+            var ep = q.Point;
+            var mp = masterCs.InverseTransform(ep);
+            var jacobian = Math.Abs(masterCs.Jacobian(ep) * meshCs.Jacobian(mp));
+
+
+            double Weight = thinkness(mp) * jacobian * q.Weight;
+
+            var matrixN = new TensorMatrix(3, n);
+
+            for (int i = 0; i < element.Basis.Length; ++i) 
+            {
+                int dofU = 3 * i;
+                int dofV = 3 * i + 1;
+                int dofW = 3 * i + 2;
+
+                var N = element.Basis[i].Value(ep);
+
+                matrixN[0, dofU] = N;
+                matrixN[1, dofV] = N;
+                matrixN[2, dofW] = N;
+            }
+
+            var matrixNTran = matrixN.Tranpose();
+            if (source(mp) is Vector3D B) 
+            {
+                var f = matrixNTran * B;
+                for (int i = 0; i < f.Length; ++i) 
+                {
+                    outLoad[i] += f[i] * Weight;
+                }
+            }
+
+        }
+    }
+
+}
+
+
+
 public class NumericIntegratorTensor<TSpace, TBoundary, TOps> : IIntegrator<TSpace, TBoundary, TOps>
         where TSpace : IVectorBase<TSpace>
         where TBoundary : IVectorBase<TBoundary>
@@ -113,10 +348,10 @@ public class NumericIntegratorTensor<TSpace, TBoundary, TOps> : IIntegrator<TSpa
 
                 var matrixNTran = matrixN.Tranpose();
 
-                if (source(mp) is Vector2D B) 
+                if (source(mp) is Vector2D B)
                 {
                     var f = matrixNTran * B;
-                    for (int i = 0; i < f.Length; ++i) 
+                    for (int i = 0; i < f.Length; ++i)
                     {
                         outLoad[i] += f[i] * Weight;
                     }
@@ -140,7 +375,7 @@ public class NumericIntegratorTensor<TSpace, TBoundary, TOps> : IIntegrator<TSpa
         var masterCs = element.MasterElementCoordinateSystem;
         var meshCs = element.Mesh.CoordinateSystem;
 
-        if (typeof(TB) == typeof(TBoundary)) 
+        if (typeof(TB) == typeof(TBoundary))
         {
             foreach (var q in element.Quadratures)
             {
@@ -186,7 +421,7 @@ public class NumericIntegratorTensor<TSpace, TBoundary, TOps> : IIntegrator<TSpa
                 }
             }
         }
-        else if (typeof(TB) == typeof(TSpace)) 
+        else if (typeof(TB) == typeof(TSpace))
         {
             foreach (var q in element.Quadratures)
             {
@@ -213,11 +448,11 @@ public class NumericIntegratorTensor<TSpace, TBoundary, TOps> : IIntegrator<TSpa
 
                 }
 
-                for (int e = 0; e < 3; ++e) 
+                for (int e = 0; e < 3; ++e)
                 {
                     int quadB = 3 + e;
                     int cubicB = 6 + e;
-                    int dofIndex = 6 + 4*e;
+                    int dofIndex = 6 + 4 * e;
 
                     var quadN = element.Basis[quadB].Value(ep);
                     var cubicN = element.Basis[cubicB].Value(ep);
@@ -321,7 +556,7 @@ public class NumericIntegratorTensor<TSpace, TBoundary, TOps> : IIntegrator<TSpa
             for (int i = 0; i < 3; ++i)
             {
 
-                if (element.Basis[i].Derivatives(ep) * invJ is Vector2D deriv) 
+                if (element.Basis[i].Derivatives(ep) * invJ is Vector2D deriv)
                 {
                     int dofU = 2 * i;
                     int dofV = 2 * i + 1;
@@ -341,14 +576,14 @@ public class NumericIntegratorTensor<TSpace, TBoundary, TOps> : IIntegrator<TSpa
                 int edgeStartPos = 6 + 4 * e;
 
 
-                if (element.Basis[quadBasisIdx].Derivatives(ep) * invJ is Vector2D derivQuad) 
+                if (element.Basis[quadBasisIdx].Derivatives(ep) * invJ is Vector2D derivQuad)
                 {
                     matrixB[0, edgeStartPos + 0] = derivQuad.X;
                     matrixB[1, edgeStartPos + 1] = derivQuad.Y;
                     matrixB[2, edgeStartPos + 0] = derivQuad.Y;
                     matrixB[2, edgeStartPos + 1] = derivQuad.X;
                 }
-                if ( element.Basis[cubicBasisIdx].Derivatives(ep) * invJ is Vector2D derivCubic) 
+                if (element.Basis[cubicBasisIdx].Derivatives(ep) * invJ is Vector2D derivCubic)
                 {
                     matrixB[0, edgeStartPos + 2] = derivCubic.X;
                     matrixB[1, edgeStartPos + 3] = derivCubic.Y;
@@ -362,7 +597,7 @@ public class NumericIntegratorTensor<TSpace, TBoundary, TOps> : IIntegrator<TSpa
 
                 int centerStartPos = 18;
 
-                if (element.Basis[9].Derivatives(ep)*invJ is Vector2D derivCenter)
+                if (element.Basis[9].Derivatives(ep) * invJ is Vector2D derivCenter)
                 {
                     matrixB[0, centerStartPos + 0] = derivCenter.X;
                     matrixB[1, centerStartPos + 1] = derivCenter.Y;
@@ -431,7 +666,7 @@ public class NumericIntegrator<TSpace, TBoundary, TOps> : IIntegrator<TSpace, TB
                     var gradPhiI = element.Basis[i].Derivatives(ep);
                     var gradPhiJ = element.Basis[j].Derivatives(ep);
 
-    
+
 
                     // product = grad(phi_i)^T * J^(-T) * J(-1) * grad(phi_j)
                     var product = (gradPhiI * invJ) * (gradPhiJ * invJ);
